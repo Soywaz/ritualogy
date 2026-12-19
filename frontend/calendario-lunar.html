@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Calendario lunar · Ritualogy</title>
+<meta name="description" content="Calendario lunar mensual de Ritualogy para planificar tus rituales de cabello al ritmo de la luna.">
+<link rel="icon" href="assets/LOGOS Y MARCA/favicon.ico" type="image/x-icon">
+<link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+<header id="hd"></header>
+<main>
+<section class="hero hero-calendario" aria-label="Calendario lunar"></section>
+<section class="sec" id="calendario"><div class="wrap">
+ <h2>Calendario del mes</h2><p class="lead">Planifica tus rituales de cabello al ritmo de la luna.</p>
+ <div class="cal-sheet">
+  <svg class="cal-rays cal-rays-l" viewBox="0 0 120 120" aria-hidden="true"><g stroke="#d4a76a" stroke-width="1" opacity=".45"><line x1="0" y1="0" x2="110" y2="28"/><line x1="0" y1="0" x2="96" y2="54"/><line x1="0" y1="0" x2="76" y2="78"/><line x1="0" y1="0" x2="50" y2="96"/><line x1="0" y1="0" x2="24" y2="110"/></g></svg>
+  <svg class="cal-rays cal-rays-r" viewBox="0 0 120 120" aria-hidden="true"><g stroke="#d4a76a" stroke-width="1" opacity=".45"><line x1="120" y1="0" x2="10" y2="28"/><line x1="120" y1="0" x2="24" y2="54"/><line x1="120" y1="0" x2="44" y2="78"/><line x1="120" y1="0" x2="70" y2="96"/><line x1="120" y1="0" x2="96" y2="110"/></g></svg>
+  <header class="cal-top">
+   <div class="cal-brand">
+    <svg class="cal-lotus" viewBox="0 0 64 42" fill="none" stroke="#b98338" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M32 7c5 7 5 17 0 24-5-7-5-17 0-24Z"/><path d="M32 31c-9-2-15-9-16-19 8 2 14 8 16 19Z"/><path d="M32 31c9-2 15-9 16-19-8 2-14 8-16 19Z"/><path d="M12 31c6-2 12-1 20 0-7 4-14 4-20 0Z"/><path d="M52 31c-6-2-12-1-20 0 7 4 14 4 20 0Z"/><path d="M19 37h26" opacity=".65"/></svg>
+    <strong>RITUALOGY<sup>®</sup></strong>
+    <span>RITUALES DE BELLEZA CONSCIENTE</span>
+   </div>
+   <div class="cal-vdiv" aria-hidden="true"><span>✦</span></div>
+   <div class="cal-title">
+    <h3>CALENDARIO LUNAR</h3>
+    <div class="cal-nav">
+     <button id="ant" type="button" aria-label="Mes anterior">‹</button>
+     <span class="cal-star" aria-hidden="true">✦</span>
+     <p id="mes" aria-live="polite"></p>
+     <span class="cal-star" aria-hidden="true">✦</span>
+     <button id="sig" type="button" aria-label="Mes siguiente">›</button>
+    </div>
+    <p class="cal-sub">UNA GUÍA DE TU ENERGÍA CAPILAR CON LA LUNA</p>
+   </div>
+  </header>
+  <div class="cal-legend" aria-label="Fases lunares">
+   <div class="cal-leg"><span class="m-orb m-crec" aria-hidden="true"></span><div><strong>Luna Creciente</strong><p>Fortalece, revitaliza y acelera el crecimiento.</p></div></div>
+   <div class="cal-leg"><span class="m-orb m-nva" aria-hidden="true"></span><div><strong>Luna Nueva</strong><p>Inicio, limpieza y renovación energética.</p></div></div>
+   <div class="cal-leg"><span class="m-orb m-meng" aria-hidden="true"></span><div><strong>Luna Menguante</strong><p>Depura, libera y ayuda a eliminar impurezas.</p></div></div>
+   <div class="cal-leg"><span class="m-orb m-llena" aria-hidden="true"></span><div><strong>Luna Llena</strong><p>Potencia la nutrición, el brillo y la reparación.</p></div></div>
+  </div>
+  <div class="cal-grid-wrap">
+   <div class="cal-dow" aria-hidden="true"><span data-short="L" data-med="LUN"><b>LUNES</b></span><span data-short="M" data-med="MAR"><b>MARTES</b></span><span data-short="X" data-med="MIÉ"><b>MIÉRCOLES</b></span><span data-short="J" data-med="JUE"><b>JUEVES</b></span><span data-short="V" data-med="VIE"><b>VIERNES</b></span><span data-short="S" data-med="SÁB"><b>SÁBADO</b></span><span data-short="D" data-med="DOM"><b>DOMINGO</b></span></div>
+   <div class="cal" id="cal"></div>
+  </div>
+  <div class="cal-detail cal-card" id="cal-detail" aria-live="polite" hidden></div>
+  <section class="cal-card cal-progress" id="cal-progress" aria-label="Mi Ritual Lunar">
+   <div class="cal-prog-top">
+    <div>
+     <span class="cal-prog-kicker">TU CONSTANCIA DEL MES</span>
+     <h4>MI RITUAL LUNAR</h4>
+    </div>
+    <span class="cal-prog-count" id="cal-prog-count">0 / 30 rituales completados</span>
+   </div>
+   <div class="cal-prog-track" role="progressbar" id="cal-prog-track" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="cal-prog-fill" id="cal-prog-fill"></div></div>
+   <div class="cal-milestones" id="cal-milestones"></div>
+  </section>
+  <div class="cal-extra" id="cal-extra">
+   <section class="cal-card cal-block" id="cal-keydays" aria-labelledby="kd-h">
+    <div class="cal-blk-hd">
+     <span class="cal-prog-kicker">NO TE LOS PIERDAS</span>
+     <h4 id="kd-h">DÍAS CLAVE DEL MES</h4>
+    </div>
+    <div class="kd-list" id="kd-list"></div>
+   </section>
+
+   <section class="cal-card cal-block" id="cal-fiestas" aria-labelledby="fiestas-h">
+    <div class="cal-blk-hd">
+     <span class="cal-prog-kicker">DICIEMBRE EN RITUAL</span>
+     <h4 id="fiestas-h">CABELLO LISTO PARA LAS FIESTAS</h4>
+     <p class="cal-blk-lead">Siete paradas para llegar a Nochebuena y a Año Nuevo con tu cabello en su mejor luz, siguiendo el ritmo de la luna.</p>
+    </div>
+    <figure class="fiestas-hero">
+     <img src="assets/CALENDARIO LUNAR/fiestas-cabello.webp" alt="Mujer con cabello largo y brillante en una celebración navideña" loading="lazy">
+     <figcaption>Llega a Nochebuena con tu cabello en su mejor luz.</figcaption>
+    </figure>
+    <div class="cal-timeline">
+     <div class="tl-item" data-phase="soltar"><div class="tl-date">Mar 1 dic · Cuarto Menguante</div><h5>Despunte de cierre</h5><p>Recorta las puntas con tres semanas de margen: llegas a las fiestas con el cabello sano y asentado.</p><span class="tl-chip">Corte ritual</span></div>
+     <div class="tl-item" data-phase="renacer"><div class="tl-date">Lun 7 – Mar 8 dic · Velitas y Luna Nueva</div><h5>Noche de descanso</h5><p>Aplica Baño de Luna antes de dormir y deja que la noche haga el trabajo. Sin calor ni procesos.</p><span class="tl-chip">Baño de Luna</span></div>
+     <div class="tl-item" data-phase="activar"><div class="tl-date">Jue 17 dic · Cuarto Creciente</div><h5>Activa tu cuero cabelludo</h5><p>Un masaje de 3 minutos y Elixir Lunar de Frutas antes del lavado preparan tu cabello para lo que viene.</p><span class="tl-chip">Elixir Lunar de Frutas</span></div>
+     <div class="tl-item" data-phase="activar"><div class="tl-date">Lun 21 dic · Solsticio</div><h5>Hidratación profunda</h5><p>Tres días antes de Nochebuena, una mascarilla nutritiva te deja el cabello suave y flexible.</p><span class="tl-chip">Honey Moon</span></div>
+     <div class="tl-item" data-phase="revelar"><div class="tl-date">Mié 23 dic · Luna Llena · 8:28 p.m.</div><h5>Revelación con Oracle Moon</h5><p>Shampoo sin sal → Oracle Moon de medios a puntas → 10 minutos → enjuague → acondicionador. Tu ritual de la noche de superluna.</p><span class="tl-chip new">Oracle Moon · Nuevo</span></div>
+     <div class="tl-item" data-phase="revelar"><div class="tl-date">Jue 24 – Vie 25 dic · Nochebuena y Navidad</div><h5>Hoy solo brilla</h5><p>Peina con calma, sin pruebas nuevas ni exceso de calor. Tu ritual ya lo hiciste con la luna.</p></div>
+     <div class="tl-item" data-phase="soltar"><div class="tl-date">Mié 30 – Jue 31 dic · Cuarto Menguante y Año Viejo</div><h5>Cierra el año soltando</h5><p>Último despunte del año y un ritual de soltar. El 1 de enero puedes empezar tu ciclo de 21 días.</p><span class="tl-chip">BioFortify</span></div>
+    </div>
+   </section>
+
+   <section class="cal-card cal-block" id="cal-tradiciones" aria-labelledby="trad-h">
+    <div class="cal-blk-hd">
+     <span class="cal-prog-kicker">TRADICIONES, EN RITUAL</span>
+     <h4 id="trad-h">DOS RITUALES DE DICIEMBRE</h4>
+     <p class="cal-blk-lead">Lo que ya vives en diciembre, vuelto un momento para ti.</p>
+    </div>
+    <div class="rit-grid">
+     <article class="rit-card">
+      <img class="rit-img" src="assets/CALENDARIO LUNAR/velitas.webp" alt="Manos encendiendo una vela entre flores y luz cálida" loading="lazy">
+      <div class="rit-body">
+       <div class="rit-date">Lunes 7 de diciembre · Día de las Velitas</div>
+       <h5>Las tres velas</h5>
+       <p>Es la noche antes de la Luna Nueva, con casi nada de luz en el cielo. Enciende una vela por cada intención. Puedes hacerlo aquí ahora:</p>
+       <div class="candles">
+        <button class="candle" type="button" data-title="Lo que suelto" data-prompt="¿Qué carga dejas atrás en 2026?" aria-pressed="false" aria-label="Vela: lo que suelto"><span class="stick"><span class="flame"></span></span>Lo que suelto</button>
+        <button class="candle" type="button" data-title="Lo que agradezco" data-prompt="¿Qué te sostuvo este año?" aria-pressed="false" aria-label="Vela: lo que agradezco"><span class="stick"><span class="flame"></span></span>Lo que agradezco</button>
+        <button class="candle" type="button" data-title="Lo que deseo" data-prompt="¿Qué quieres que florezca en 2027?" aria-pressed="false" aria-label="Vela: lo que deseo"><span class="stick"><span class="flame"></span></span>Lo que deseo</button>
+       </div>
+       <div class="candle-prompt" id="candlePrompt" aria-live="polite">Toca una vela para encenderla.</div>
+      </div>
+     </article>
+     <article class="rit-card">
+      <img class="rit-img" src="assets/CALENDARIO LUNAR/ano-nuevo.webp" alt="Copas de champaña, uvas y una maleta blanca con detalles dorados" loading="lazy">
+      <div class="rit-body">
+       <div class="rit-date">Jueves 31 de diciembre · Año Viejo</div>
+       <h5>Doce uvas, doce intenciones</h5>
+       <p>Una uva por cada mes de 2027 y un deseo con cada una. Si en tu casa sale la maleta a la medianoche, que lleve también el viaje que quieres vivir.</p>
+       <ul class="rit-list">
+        <li>Antes de las 12: escribe tus 12 intenciones.</li>
+        <li>A medianoche: una uva, un mes, un deseo.</li>
+        <li>Al despertar el 1 de enero: lee la primera en voz alta.</li>
+       </ul>
+       <button class="cal-act-btn" type="button" id="go-mapa-btn">Crear mi Mapa 2027 ↓</button>
+      </div>
+     </article>
+    </div>
+   </section>
+
+   <section class="cal-card cal-block" id="cal-productos" aria-labelledby="prod-h">
+    <div class="cal-blk-hd">
+     <span class="cal-prog-kicker">TU RITUAL PUEDE CONTINUAR</span>
+     <h4 id="prod-h">ACOMPAÑA CADA FASE</h4>
+     <p class="cal-blk-lead">No es una lista de compras — es lo que puedes usar cuando tu ritual del día lo pida.</p>
+    </div>
+    <div class="prod-scroll">
+     <article class="prod-card">
+      <div class="prod-img"><span class="prod-badge">Nuevo</span><img src="assets/ORACLE MOON TRATAMIENTO MOLECULAR/Oráculo Lunar_ Ritual de Brillo Celestial.png" alt="Oracle Moon · Ritual molecular de Ritualogy" loading="lazy"></div>
+      <h5>Oracle Moon</h5>
+      <p class="prod-tag">Reparar · hidratar · revelar</p>
+      <p class="prod-desc">Ritual molecular de reparación profunda con camu camu, argán, aminoácidos y ácido hialurónico. Tu ritual para la noche de luna llena.</p>
+     </article>
+     <article class="prod-card">
+      <div class="prod-img"><img src="assets/ELIXIR LUNAR PRESHAMPOO/Preshampoo elixir lunar lifestyle.png" alt="Elixir Lunar de Frutas — Pre-Shampoo Ritualogy" loading="lazy"></div>
+      <h5>Elixir Lunar de Frutas</h5>
+      <p class="prod-tag">Nutrir · preparar · ritualizar</p>
+      <p class="prod-desc">Pre-shampoo con papaya, banano, aguacate y miel. El paso antes de limpiar, ideal en días Activar.</p>
+     </article>
+     <article class="prod-card">
+      <div class="prod-img"><img src="assets/BAÑO DE LUNA/Ritual de belleza bajo la luna.png" alt="Baño de Luna — tratamiento nocturno Ritualogy" loading="lazy"></div>
+      <h5>Baño de Luna</h5>
+      <p class="prod-tag">Descansar · nutrir · reconectar</p>
+      <p class="prod-desc">Reparación nocturna de emergencia: se aplica antes de dormir, para días Soltar y Renacer.</p>
+     </article>
+     <article class="prod-card">
+      <div class="prod-img"><img src="assets/ORO LUNAR 888/Ritual capilar Oro Lunar bajo la luna.png" alt="Oro Lunar 888 — ritual capilar Ritualogy" loading="lazy"></div>
+      <h5>Oro Lunar 888</h5>
+      <p class="prod-tag">Reparar · iluminar · revelar</p>
+      <p class="prod-desc">Shampoo, tratamiento y acondicionador de alquimia dorada. El ritual intensivo para tu día Revelar.</p>
+     </article>
+     <article class="prod-card">
+      <div class="prod-img"><img src="assets/BIOFORTIFY INNER GLOW ELIXIR/Botella BioFortify bajo la luna.png" alt="BioFortify Inner Glow Elixir Ritualogy" loading="lazy"></div>
+      <h5>BioFortify</h5>
+      <p class="prod-tag">Constancia · bienestar · ritual diario</p>
+      <p class="prod-desc">Un shot diario de belleza integral, para sostener tu ciclo de 21 días desde adentro.</p>
+     </article>
+     <article class="prod-card">
+      <div class="prod-img"><img src="assets/LUNA DE MIEL/Ritual dorado de luna y miel.png" alt="Alchemy Lunar Collection Ritualogy" loading="lazy"></div>
+      <h5>Alchemy Lunar Collection</h5>
+      <p class="prod-tag">Limpiar · suavizar · reparar</p>
+      <p class="prod-desc">Bruma de Luna, Bálsamo de Luna y Honey Moon: el ritual base de limpieza, sin sal, para cualquier fase.</p>
+     </article>
+    </div>
+   </section>
+
+   <section class="cal-card cal-block" id="cal-rostro" aria-labelledby="rostro-h">
+    <div class="cal-blk-hd">
+     <span class="cal-prog-kicker">TU RITUAL DE ROSTRO</span>
+     <h4 id="rostro-h">TAMBIÉN PARA TU PIEL</h4>
+     <p class="cal-blk-lead">El mismo ritmo de la luna sirve para tu rostro: de día protege, de noche nutre.</p>
+    </div>
+    <div class="skin-grid">
+     <article class="skin-card">
+      <div class="skin-gallery">
+       <img src="assets/BEAUTY OF JOSEON/boj-rango.webp" alt="Beauty of Joseon: Rice Milk, Revive Serum, Dynasty Cream y Relief Sun" loading="lazy">
+       <img src="assets/BEAUTY OF JOSEON/boj-manos.webp" alt="Manos sosteniendo Relief Sun y Suero Revive de Beauty of Joseon" loading="lazy" style="object-position:50% 30%">
+      </div>
+      <div class="skin-hint">Desliza para ver 2 fotos →</div>
+      <div class="skin-body">
+       <h5>Beauty of Joseon</h5>
+       <div class="skin-tag">Tradición coreana · piel luminosa</div>
+       <p>Cuidado inspirado en la belleza tradicional de Joseon, con arroz, ginseng y mucina de caracol.</p>
+       <div class="skin-chips"><span>Glow Replenishing Rice Milk</span><span>Revive Serum · Ginseng + Caracol</span><span>Dynasty Cream</span><span>Relief Sun SPF 50+</span></div>
+       <p><strong>Mañana:</strong> Relief Sun como último paso. <strong>Noche:</strong> suero y crema.</p>
+      </div>
+     </article>
+     <article class="skin-card">
+      <div class="skin-gallery wide">
+       <img src="assets/UIQ/uiq-biome-barrier.webp" alt="UIQ Biome Barrier: Cream Mist, Cleansing Foam, Soft Cream y Sheet Mask" loading="lazy">
+      </div>
+      <div class="skin-body">
+       <h5>UIQ · Biome Barrier</h5>
+       <div class="skin-tag">Cuidado de la barrera de la piel</div>
+       <p>Una línea pensada para cuidar la barrera de tu piel con pasos suaves.</p>
+       <div class="skin-chips"><span>Cleansing Foam</span><span>Cream Mist</span><span>Soft Cream</span><span>Sheet Mask</span></div>
+       <p><strong>Noche:</strong> limpia con la espuma y cierra con Soft Cream. <strong>Para mimarte:</strong> Sheet Mask.</p>
+      </div>
+     </article>
+    </div>
+   </section>
+
+   <section class="cal-card cal-block" id="cal-mapa" aria-labelledby="mapa-h">
+    <div class="cal-blk-hd">
+     <span class="cal-prog-kicker">CIERRA EL AÑO</span>
+     <h4 id="mapa-h">MI MAPA 2027</h4>
+     <p class="cal-blk-lead">Una intención por cada mes y una carta para tu yo del futuro. Todo se guarda solo en este dispositivo; la carta es únicamente para ti.</p>
+    </div>
+    <div class="mapa-grid" id="mapaGrid"></div>
+    <label class="mapa-label" for="mapaLetter">Carta a mi yo de diciembre de 2027</label>
+    <textarea id="mapaLetter" maxlength="700" placeholder="Querida yo del futuro..."></textarea>
+    <div class="mapa-actions">
+     <button class="cal-done-btn" type="button" id="mapaSaveBtn">Guardar</button>
+     <button class="cal-act-btn ghost" type="button" id="mapaCardBtn">Crear mi tarjeta ✨</button>
+    </div>
+    <div class="mapa-status" id="mapaStatus" role="status" aria-live="polite"></div>
+    <div class="mapa-preview" id="mapaPreview"></div>
+   </section>
+
+   <section class="cal-dalnim" id="cal-dalnim" aria-label="Mensaje de Dalnim">
+    <div class="dalnim-glow" aria-hidden="true"></div>
+    <img class="dalnim-figure" src="assets/PERSONAJE ILUSTRADO/PNG/PERSONAJE ILUSTRADO - RITUALOGY.png" alt="Dalnim, guía de Ritualogy" loading="lazy">
+    <span class="dalnim-kicker">Dalnim te deja un mensaje</span>
+    <p class="dalnim-quote">“Que diciembre te recuerde que todavía estás a tiempo de convertirte en todo eso que alguna vez soñaste.”</p>
+    <div class="dalnim-sign">— Dalnim ☾</div>
+    <div class="dalnim-seal">Respira. Cree. Florece.</div>
+   </section>
+  </div>
+  <div class="cal-mid">
+   <article class="cal-card cal-elixir">
+    <div class="cal-elixir-info">
+     <h4>ELIXIR LUNAR</h4>
+     <p>Sérum capilar nutritivo y reparador de Ritualogy.</p>
+     <span class="cal-pill">Con extractos naturales</span>
+    </div>
+    <div class="cal-bottle" aria-hidden="true">
+     <svg viewBox="0 0 90 165" fill="none">
+      <defs>
+       <linearGradient id="gAmber" x1="18" y1="68" x2="72" y2="152" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#6b3410"/><stop offset=".35" stop-color="#a55719"/><stop offset=".7" stop-color="#4e2309"/><stop offset="1" stop-color="#2c1104"/></linearGradient>
+       <linearGradient id="gCap" x1="30" y1="36" x2="60" y2="54" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#e8e2d9"/><stop offset=".5" stop-color="#ffffff"/><stop offset="1" stop-color="#cbbba8"/></linearGradient>
+       <linearGradient id="gRing" x1="32" y1="54" x2="58" y2="62" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#9e7434"/><stop offset=".5" stop-color="#eed39b"/><stop offset="1" stop-color="#7c541d"/></linearGradient>
+      </defs>
+      <ellipse cx="45" cy="156" rx="28" ry="5" fill="rgba(59,31,20,.18)"/>
+      <path d="M38 14c0-5 3-8 7-8s7 3 7 8l2 23H36l2-23Z" fill="url(#gCap)" stroke="#d9cfc3" stroke-width=".8"/>
+      <rect x="31" y="36" width="28" height="17" rx="3" fill="url(#gCap)" stroke="#d2c6b8" stroke-width=".8"/>
+      <rect x="33" y="53" width="24" height="7" rx="1.5" fill="url(#gRing)"/>
+      <path d="M33 60h24v6c8 3 15 10 15 21v57c0 6-4 10-10 10H28c-6 0-10-4-10-10V87c0-11 7-18 15-21v-6Z" fill="url(#gAmber)"/>
+      <path d="M23 89c0-8 5-14 11-17" stroke="rgba(255,235,205,.38)" stroke-width="2.2" stroke-linecap="round"/>
+      <rect x="23" y="88" width="44" height="54" rx="4" fill="#2c1308" opacity=".92" stroke="#c7954b" stroke-width=".7"/>
+      <path d="M45 96c2 3 2 7 0 10-2-3-2-7 0-10Zm0 10c-4-1-6-4-7-8 4 1 6 3 7 8Zm0 0c4-1 6-4 7-8-4 1-6 3-7 8Z" stroke="#dfc185" stroke-width=".9" fill="none"/>
+      <text x="45" y="114" text-anchor="middle" fill="#e6ca90" font-family="serif" font-size="5.6" letter-spacing=".8">RITUALOGY</text>
+      <text x="45" y="124" text-anchor="middle" fill="#f6e7c8" font-family="serif" font-size="6.8" font-weight="600">ELIXIR</text>
+      <text x="45" y="131" text-anchor="middle" fill="#f6e7c8" font-family="serif" font-size="6.8" font-weight="600">LUNAR</text>
+      <text x="45" y="138" text-anchor="middle" fill="#c79e58" font-family="sans-serif" font-size="4.4">30 ml.</text>
+     </svg>
+    </div>
+    <ul class="cal-checks">
+     <li>Nutre y repara la fibra capilar.</li>
+     <li>Aporta brillo natural.</li>
+     <li>Fortalece desde la raíz.</li>
+     <li>Mejora la suavidad y la elasticidad.</li>
+     <li>Protege frente al daño diario.</li>
+     <li>Ideal para todo tipo de cabello.</li>
+    </ul>
+    <svg class="cal-floral-br" viewBox="0 0 90 90" fill="none" stroke="#c89348" stroke-width="1.2" aria-hidden="true"><circle cx="62" cy="58" r="7"/><path d="M62 51c-3-9 3-14 0-18-3 4 3 9 0 18Zm7 7c9-3 14 3 18 0-4-3-9 3-18 0Zm-7 7c3 9-3 14 0 18 3-4-3-9 0-18Zm-7-7c-9 3-14-3-18 0 4 3 9-3 18 0Z"/><path d="M56 52c-7-6-13-4-15-8 4 2 9 2 15 8Zm12 0c7-6 13-4 15-8-4 2-9 2-15 8Zm-12 12c-7 6-13 4-15 8 4-2 9-2 15-8Zm12 0c7 6 13 4 15 8-4-2-9-2-15-8Z" opacity=".75"/></svg>
+   </article>
+   <article class="cal-card cal-advice">
+    <h4>CONSEJO DEL MES</h4>
+    <p class="cal-advice-lead">Alinea tu rutina capilar con la fase lunar.</p>
+    <p>Durante la Luna Creciente y la Luna Llena, potencia los tratamientos nutritivos.</p>
+    <p>En la Luna Nueva y la Luna Menguante, realiza limpiezas profundas y renovación.</p>
+    <span class="cal-mini-moon" aria-hidden="true">☾</span>
+   </article>
+  </div>
+  <div class="cal-bot">
+   <article class="cal-card cal-rituals">
+    <div class="cal-card-hd">
+     <svg viewBox="0 0 42 28" fill="none" stroke="#b98338" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 4c4 5 4 12 0 17-4-5-4-12 0-17Z"/><path d="M21 21c-7-1-11-6-12-13 6 1 10 6 12 13Z"/><path d="M21 21c7-1 11-6 12-13-6 1-10 6-12 13Z"/><path d="M6 22c5-2 10-1 15-1-5 3-10 3-15 1Z"/><path d="M36 22c-5-2-10-1-15-1 5 3 10 3 15 1Z"/></svg>
+     <h4>RITUALES DEL MES SEGÚN LA LUNA</h4>
+    </div>
+    <ul>
+     <li><strong>Luna Nueva:</strong> Limpieza y detox capilar.</li>
+     <li><strong>Luna Creciente:</strong> Estimula el crecimiento y la fortaleza.</li>
+     <li><strong>Luna Llena:</strong> Nutrición, brillo y reparación intensa.</li>
+     <li><strong>Luna Menguante:</strong> Depuración y equilibrio del cuero cabelludo.</li>
+    </ul>
+   </article>
+   <article class="cal-card cal-affirm" id="cal-affirm-card">
+    <div class="cal-card-hd">
+     <svg viewBox="0 0 28 36" fill="none" stroke="#b98338" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true"><polygon points="14,3 22,12 19,31 14,34 9,31 6,12"/><line x1="14" y1="3" x2="14" y2="34"/><line x1="6" y1="12" x2="22" y2="12"/></svg>
+     <h4>AFIRMACIÓN CAPILAR DEL MES</h4>
+    </div>
+    <span class="cal-affirm-date" id="affirm-date"></span>
+    <p class="cal-quote" id="affirm-quote">“Mi cabello se renueva, se fortalece y brilla en armonía con los ciclos de la Luna.”</p>
+    <p class="cal-affirm-seal">Respira. Cree. Florece.</p>
+    <div class="cal-affirm-actions">
+     <button class="cal-act-btn" type="button" id="affirm-save">♡ Guardar tarjeta</button>
+     <button class="cal-act-btn ghost" type="button" id="affirm-share">↗ Compartir</button>
+    </div>
+    <span class="cal-affirm-status" id="affirm-status" role="status" aria-live="polite"></span>
+    <svg class="cal-floral-bl" viewBox="0 0 90 50" fill="none" stroke="#c89348" stroke-width="1.2" aria-hidden="true"><path d="M6 42c16-2 30-10 42-22M18 39c-2-7 1-13 6-15 2 6-1 12-6 15Zm14-6c-1-7 3-12 8-14 1 6-2 11-8 14Zm13-11c0-6 4-10 9-11 0 5-3 9-9 11Z"/><circle cx="62" cy="36" r="3" fill="#c89348" opacity=".4"/></svg>
+    <svg class="cal-floral-br2" viewBox="0 0 90 50" fill="none" stroke="#c89348" stroke-width="1.2" aria-hidden="true"><path d="M84 42c-16-2-30-10-42-22M72 39c2-7-1-13-6-15-2 6 1 12 6 15Zm-14-6c1-7-3-12-8-14-1 6 2 11 8 14Zm-13-11c0-6-4-10-9-11 0 5 3 9 9 11Z"/><circle cx="28" cy="36" r="3" fill="#c89348" opacity=".4"/></svg>
+   </article>
+  </div>
+  <footer class="cal-foot">
+   <div class="cal-phases-bar" aria-hidden="true">
+    <svg viewBox="0 0 180 28" fill="#a86a1f">
+     <path d="M12 4a10 10 0 0 1 0 20 7.5 10 0 0 0 0-20Z"/>
+     <path d="M32 4a10 10 0 0 1 0 20 4.5 10 0 0 0 0-20Z"/>
+     <path d="M54 4a10 10 0 0 1 0 20V4Z"/>
+     <circle cx="88" cy="14" r="11"/>
+     <path d="M122 4a10 10 0 0 0 0 20V4Z"/>
+     <path d="M144 4a10 10 0 0 0 0 20 4.5 10 0 0 1 0-20Z"/>
+     <path d="M164 4a10 10 0 0 0 0 20 7.5 10 0 0 1 0-20Z"/>
+    </svg>
+   </div>
+   <div class="cal-foot-mid">
+    <p>TU RITUAL DE BELLEZA ESTÁ EN SINTONÍA</p>
+    <p><span>✦</span> CON LA NATURALEZA <span>✦</span></p>
+   </div>
+   <div class="cal-foot-soc">
+    <div class="cal-soc-icons" aria-hidden="true">
+     <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/></svg></span>
+     <span><svg viewBox="0 0 24 24" fill="currentColor"><path d="M14 9h3V5h-3c-2.2 0-4 1.8-4 4v2H7v4h3v6h4v-6h3l1-4h-4V9c0-.6.4-1 1-1Z"/></svg></span>
+     <span><svg viewBox="0 0 24 24" fill="currentColor"><path d="M16.5 3h-2.8v11.6a2.6 2.6 0 1 1-2-2.5V9.2a5.5 5.5 0 1 0 4.8 5.4V8.8a6.7 6.7 0 0 0 4 1.3V7.3A4 4 0 0 1 16.5 3Z"/></svg></span>
+    </div>
+    <span>@RitualogyOficial</span>
+   </div>
+  </footer>
+ </div>
+ <p class="note">Las fases se calculan automáticamente para cada mes. Los gestos y rituales sugeridos son una invitación de la marca.</p>
+</div></section>
+<section class="sec alt"><div class="wrap"><h2>Guías digitales</h2><div class="grid" data-list="guias"></div></div></section>
+</main>
+<footer id="ft"></footer>
+<script src="js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,66 @@
+Informe del paquete
+
+-----------------------------------------------------------------------------
+Documento:
+Nombre: RITUALOGY - LOGO FINAL.ai
+Modo de color: Color RGB
+Perfil de color: ninguno
+Unidades de regla: píxeles
+Dimensiones de la mesa de trabajo: 1081 px x 322,9384 px
+Mostrar imágenes en modo contorno: Desactivado
+Resaltar fuentes sustituidas: Desactivado
+Resaltar glifos sustituidos: Desactivado
+Conservar capacidad de edición de texto
+Simular papel de color: Desactivado
+
+-----------------------------------------------------------------------------
+Objetos de tintas planas:
+
+-----------------------------------------------------------------------------
+Fuentes no disponibles:Ninguno
+
+-----------------------------------------------------------------------------
+Fuentes protegidas no empaquetadas:Ninguno
+
+-----------------------------------------------------------------------------
+Fuentes:
+Montserrat Medium (TrueType)
+Saveya Personal Use (OTF)
+Figerona Regular (OTF)
+
+-----------------------------------------------------------------------------
+Fuentes incrustadas:
+Ninguno
+
+-----------------------------------------------------------------------------
+Enlaces no disponibles:
+Ninguno
+
+-----------------------------------------------------------------------------
+Imágenes enlazadas:
+
+C:\Users\ADMIN\Downloads\pexels-yi-ren-57040649-30463938.jpg
+Tipo: RGB
+Bits por píxel: 24
+Canales: 3
+Tamaño: 65327K, 5279 por 4224 píxeles
+Dimensiones: 2156,768 por 1725,741 puntos 
+Resolución: 176,23 por 176,23 píxeles por pulgada
+
+
+D:\Trabajos Diseño\Proyectos\Once Vidas Agencia\CLIENTES\RITUALOGY\IDENTIDAD DE MARCA\PNG\STAND OPC 2 - RITUALOGY.png
+Tipo: RGB transparente
+Bits por píxel: 32
+Canales: 4
+Tamaño: 80156K, 5400 por 3800 píxeles
+Dimensiones: 2113,953 por 1487,596 puntos 
+Resolución: 183,921 por 183,921 píxeles por pulgada
+
+
+D:\Trabajos Diseño\Proyectos\Once Vidas Agencia\CLIENTES\RITUALOGY\IDENTIDAD DE MARCA\PNG\LOGO OPC 2 - RITUALOGY.png
+Tipo: RGB transparente
+Bits por píxel: 32
+Canales: 4
+Tamaño: 26367K, 3000 por 2250 píxeles
+Dimensiones: 2124,112 por 1593,084 puntos 
+Resolución: 101,69 por 101,69 píxeles por pulgada
