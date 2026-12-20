@@ -144,7 +144,7 @@ if(navBackdrop)navBackdrop.onclick=()=>setMenu(false);
 navEl.addEventListener("click",e=>{if(e.target.closest("a,[data-analisis]"))setMenu(false)});
 matchMedia("(min-width:1201px)").addEventListener("change",e=>{if(e.matches)setMenu(false)});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&navEl.classList.contains("open"))setMenu(false)});
-const syncHeader=()=>hd.classList.toggle("scrolled",window.scrollY>24);
+const syncHeader=()=>{if(!document.documentElement.classList.contains("modal-open"))hd.classList.toggle("scrolled",window.scrollY>24)};
 syncHeader();
 window.addEventListener("scroll",syncHeader,{passive:true});
 
@@ -759,7 +759,35 @@ dlg.innerHTML=`<h2 id="at">Tu cabello te está hablando</h2><form id="aq" style=
  <button class="btn">Ver mi ritual</button> <button type="button" class="btn oro" data-x>Cerrar</button></form><div id="ar" hidden></div>
  <p class="note">Orientación cosmética personalizada; no es un diagnóstico médico.</p>`;
 document.body.append(dlg);
-$$("[data-analisis]").forEach(b=>b.onclick=()=>dlg.showModal());$("[data-x]",dlg).onclick=()=>dlg.close();
+let lockedScrollY=0,scrollLocked=false;
+const syncModalLock=()=>{
+ const anyOpen=$$("dialog[open]").length>0;
+ if(anyOpen&&!scrollLocked){
+  lockedScrollY=window.scrollY;
+  scrollLocked=true;
+  document.documentElement.classList.add("modal-open");
+  document.body.style.position="fixed";
+  document.body.style.top=`-${lockedScrollY}px`;
+  document.body.style.left="0";
+  document.body.style.right="0";
+  document.body.style.width="100%";
+ }else if(!anyOpen&&scrollLocked){
+  scrollLocked=false;
+  const html=document.documentElement,prevBehavior=html.style.scrollBehavior;
+  html.style.scrollBehavior="auto";
+  html.classList.remove("modal-open");
+  document.body.style.position="";
+  document.body.style.top="";
+  document.body.style.left="";
+  document.body.style.right="";
+  document.body.style.width="";
+  window.scrollTo(0,lockedScrollY);
+  html.style.scrollBehavior=prevBehavior;
+ }
+};
+const openModal=d=>{if(!d.open)d.showModal();syncModalLock()};
+$$("[data-analisis]").forEach(b=>b.onclick=()=>openModal(dlg));$("[data-x]",dlg).onclick=()=>dlg.close();
+dlg.addEventListener("close",syncModalLock);
 $("#aq").onsubmit=e=>{e.preventDefault();const d=new FormData(e.target),l=DATA.lineas[d.get("a")];
  $("#aq").hidden=true;$("#ar").hidden=false;$("#ar").innerHTML=`<h3>${l.n}</h3><p>${l.t}</p><p>Para acompañarlo: <strong>${d.get("b")}</strong>.</p><a class="btn" href="rituales.html">Entrar al ritual</a>`};
 
@@ -803,7 +831,8 @@ const setAuthMode=mode=>{
  $("#auth-ok",authDlg).hidden=true;$("#auth-form",authDlg).hidden=false;
 };
 setAuthMode("login");
-$("#btn-auth").onclick=()=>{setAuthMode("login");authDlg.showModal()};
+$("#btn-auth").onclick=()=>{setAuthMode("login");openModal(authDlg)};
+authDlg.addEventListener("close",syncModalLock);
 $(".dlg-x",authDlg).onclick=()=>authDlg.close();
 authDlg.addEventListener("click",e=>{
  if(e.target===authDlg){authDlg.close();return}
@@ -924,7 +953,8 @@ const closeCart=()=>{
  const onEnd=e=>{if(e.target!==cartDlg||e.pseudoElement)return;cartDlg.removeEventListener("animationend",onEnd);cartDlg.classList.remove("closing");cartDlg.close()};
  cartDlg.addEventListener("animationend",onEnd);
 };
-$("#btn-cart").onclick=()=>{cartDlg.classList.remove("closing");cartDlg.showModal()};
+$("#btn-cart").onclick=()=>{cartDlg.classList.remove("closing");openModal(cartDlg)};
+cartDlg.addEventListener("close",syncModalLock);
 $(".dlg-x",cartDlg).onclick=closeCart;
 cartDlg.addEventListener("cancel",e=>{e.preventDefault();closeCart()});
 cartDlg.addEventListener("click",e=>{
@@ -954,8 +984,9 @@ $("#btn-checkout",cartDlg).onclick=()=>{
  payOk.hidden=true;
  paySum.hidden=false;
  paySum.innerHTML=`<ul class="pay-sum-list">${cartItems.map(it=>`<li><span>${it.n} <em>×${it.qty}</em></span><strong>${fmtCOP(getPrice(it.n)*it.qty)}</strong></li>`).join("")}</ul><div class="pay-sum-tot"><span>Total a pagar</span><strong>${fmtCOP(cartSubtotal())}</strong></div>`;
- checkoutDlg.showModal();
+ openModal(checkoutDlg);
 };
+checkoutDlg.addEventListener("close",syncModalLock);
 $(".dlg-x",checkoutDlg).onclick=()=>checkoutDlg.close();
 checkoutDlg.addEventListener("click",e=>{if(e.target===checkoutDlg)checkoutDlg.close()});
 $("#btn-pay-wa",checkoutDlg).onclick=()=>{
@@ -997,7 +1028,7 @@ fabStack.innerHTML=`
  </a>`;
 document.body.append(fabStack);
 const topBtn=$("#btn-top",fabStack);
-const syncTop=()=>topBtn.classList.toggle("show",window.scrollY>240);
+const syncTop=()=>{if(!document.documentElement.classList.contains("modal-open"))topBtn.classList.toggle("show",window.scrollY>240)};
 syncTop();
 window.addEventListener("scroll",syncTop,{passive:true});
 topBtn.onclick=()=>window.scrollTo({top:0,behavior:matchMedia("(prefers-reduced-motion:reduce)").matches?"auto":"smooth"});
