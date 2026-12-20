@@ -8,8 +8,7 @@ const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelecto
  const root=document.documentElement;
  if(root.classList.contains("pl-skip")){pl.remove();return}
  const reduced=matchMedia("(prefers-reduced-motion:reduce)").matches;
- const MIN_MS=reduced?200:1000,MAX_MS=2600,start=performance.now();
- let winReady=document.readyState==="complete";
+ const MIN_MS=reduced?150:650,MAX_MS=1800,start=performance.now();
  const logo=$(".pl-logo",pl);
  let imgReady=!logo||logo.complete;
  let done=false;
@@ -23,15 +22,14 @@ const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelecto
   let removed=false;
   const cleanup=()=>{if(removed)return;removed=true;pl.remove()};
   pl.addEventListener("transitionend",e=>{if(e.target===pl&&e.propertyName==="opacity")cleanup()});
-  setTimeout(cleanup,reduced?120:1150);
-  setTimeout(()=>root.classList.remove("pl-reveal"),1350);
+  setTimeout(cleanup,reduced?120:850);
+  setTimeout(()=>root.classList.remove("pl-reveal"),1100);
  };
  const tryFinish=()=>{
-  if(!winReady||!imgReady)return;
+  if(!imgReady)return;
   const wait=Math.max(0,MIN_MS-(performance.now()-start));
   setTimeout(finish,wait);
  };
- if(!winReady)window.addEventListener("load",()=>{winReady=true;tryFinish()},{once:true});
  if(logo&&!imgReady){
   const onImg=()=>{imgReady=true;tryFinish()};
   logo.addEventListener("load",onImg,{once:true});
@@ -89,11 +87,11 @@ const actual=location.pathname.split("/").pop()||"index.html";
 const hd=$("#hd");
 hd.className="hd";
 hd.innerHTML=`<div class="hd-in">
- <a class="brand" href="index.html" aria-label="Ritualogy, inicio"><img src="assets/LOGOS Y MARCA/logomenu.png" alt="Ritualogy · Conecta con tu alma"></a>
+ <a class="brand" href="index.html" aria-label="Ritualogy, inicio"><img src="assets/LOGOS Y MARCA/logomenu.webp" alt="Ritualogy · Conecta con tu alma" width="260" height="87" decoding="async"></a>
  <nav id="nav" aria-label="Principal">
   <div class="nav-head">
    <div class="nav-brand">
-    <img src="assets/LOGOS Y MARCA/logomenu.png" alt="Ritualogy">
+    <img src="assets/LOGOS Y MARCA/logomenu.webp" alt="Ritualogy" width="260" height="87" loading="lazy" decoding="async">
     <span>Menú principal</span>
    </div>
    <button class="nav-close" type="button" aria-label="Cerrar menú">
@@ -144,9 +142,17 @@ if(navBackdrop)navBackdrop.onclick=()=>setMenu(false);
 navEl.addEventListener("click",e=>{if(e.target.closest("a,[data-analisis]"))setMenu(false)});
 matchMedia("(min-width:1201px)").addEventListener("change",e=>{if(e.matches)setMenu(false)});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&navEl.classList.contains("open"))setMenu(false)});
-const syncHeader=()=>{if(!document.documentElement.classList.contains("modal-open"))hd.classList.toggle("scrolled",window.scrollY>24)};
-syncHeader();
-window.addEventListener("scroll",syncHeader,{passive:true});
+let scrollRaf=0;
+const syncScroll=()=>{
+ scrollRaf=0;
+ if(document.documentElement.classList.contains("modal-open"))return;
+ const y=window.scrollY;
+ hd.classList.toggle("scrolled",y>24);
+ if(window._topBtn)window._topBtn.classList.toggle("show",y>240);
+};
+const queueScroll=()=>{if(!scrollRaf)scrollRaf=requestAnimationFrame(syncScroll)};
+queueScroll();
+window.addEventListener("scroll",queueScroll,{passive:true});
 
 /* ===== MODO OSCURO / DÍA ===== */
 const themeBtn=$("#btn-theme",hd);
@@ -800,7 +806,7 @@ $$("[role=tablist]").forEach(tl=>tl.addEventListener("click",e=>{const b=e.targe
 
 /* ===== MODALES DE USUARIO Y CARRITO ===== */
 const authDlg=document.createElement("dialog");authDlg.className="mini-dlg";authDlg.setAttribute("aria-labelledby","auth-t");
-authDlg.innerHTML=`<div class="dlg-top"><h2 id="auth-t" class="dlg-brand"><img class="dlg-logo" src="assets/LOGOS Y MARCA/logoacceder.png" alt="Ritualogy · Conecta con tu alma"></h2><button type="button" class="dlg-x" aria-label="Cerrar">✕</button></div>
+authDlg.innerHTML=`<div class="dlg-top"><h2 id="auth-t" class="dlg-brand"><img class="dlg-logo" src="assets/LOGOS Y MARCA/logomenu.webp" alt="Ritualogy · Conecta con tu alma" width="260" height="87" loading="lazy" decoding="async"></h2><button type="button" class="dlg-x" aria-label="Cerrar">✕</button></div>
  <form id="auth-form" style="max-width:none">
   <label class="auth-reg" hidden>Nombre<input type="text" name="name" autocomplete="name" placeholder="Tu nombre"></label>
   <label>Correo electrónico<input type="email" name="email" required autocomplete="email" placeholder="hola@ejemplo.com"></label>
@@ -1028,7 +1034,6 @@ fabStack.innerHTML=`
  </a>`;
 document.body.append(fabStack);
 const topBtn=$("#btn-top",fabStack);
-const syncTop=()=>{if(!document.documentElement.classList.contains("modal-open"))topBtn.classList.toggle("show",window.scrollY>240)};
-syncTop();
-window.addEventListener("scroll",syncTop,{passive:true});
+window._topBtn=topBtn;
+queueScroll();
 topBtn.onclick=()=>window.scrollTo({top:0,behavior:matchMedia("(prefers-reduced-motion:reduce)").matches?"auto":"smooth"});
