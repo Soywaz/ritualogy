@@ -55,7 +55,7 @@ html:not([data-theme="dark"]) .ic-sun{display:none}
 html[data-theme="dark"] .ic-moon{display:none}
 .cart-badge{position:absolute;top:4px;right:3px;min-width:15px;height:15px;padding:0 4px;border-radius:99px;background:var(--oro);color:var(--vino);font-size:.62rem;font-weight:500;line-height:15px;text-align:center}
 .lang-wrap{position:relative;display:inline-flex}
-.lang-menu{position:absolute;top:calc(100% + .5rem);right:0;min-width:148px;max-width:calc(100vw - 1.5rem);padding:.35rem;border-radius:14px;background:rgba(241,235,223,.97);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid rgba(190,138,102,.45);box-shadow:0 14px 36px rgba(63,23,23,.16);display:grid;gap:.15rem;z-index:50}
+.lang-menu{position:absolute;top:calc(100% + .5rem);right:0;min-width:160px;max-width:calc(100vw - 1.5rem);max-height:min(360px,70vh);overflow-y:auto;overscroll-behavior:contain;padding:.35rem;border-radius:14px;background:rgba(241,235,223,.97);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid rgba(190,138,102,.45);box-shadow:0 14px 36px rgba(63,23,23,.16);display:grid;gap:.15rem;z-index:50}
 .lang-menu button{display:flex;align-items:center;gap:.55rem;width:100%;padding:.5rem .7rem;border:0;border-radius:10px;background:transparent;color:var(--tx);font:400 .84rem/1.2 var(--sans);text-align:left;cursor:pointer;transition:background .2s ease,color .2s ease}
 .lang-menu button span{font-size:.68rem;font-weight:500;letter-spacing:.06em;opacity:.7;min-width:1.4rem}
 .lang-menu button:hover{background:rgba(99,38,38,.08);color:var(--vino)}

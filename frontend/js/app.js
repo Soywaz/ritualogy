@@ -1,6 +1,96 @@
 /* ===== UTILIDADES ===== */
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 
+/* ===== INTERNACIONALIZACIÓN (10 IDIOMAS, CARGA DIFERIDA) ===== */
+const LANGS=[
+ ["es","ES","Español"],
+ ["en","EN","English"],
+ ["fr","FR","Français"],
+ ["pt","PT","Português"],
+ ["it","IT","Italiano"],
+ ["de","DE","Deutsch"],
+ ["ru","RU","Русский"],
+ ["zh","ZH","中文"],
+ ["ko","KO","한국어"],
+ ["ja","JA","日本語"]
+];
+const LANG_CODES=new Set(LANGS.map(l=>l[0]));
+const I18N_CACHE={};
+let currentLang="es",I18N=null;
+const tr=str=>(I18N&&I18N.s&&Object.prototype.hasOwnProperty.call(I18N.s,str))?I18N.s[str]:str;
+const trFmt=(str,vars={})=>tr(str).replace(/\{(\w+)\}/g,(_,k)=>vars[k]??"");
+const i18nHooks=[];
+const onLang=fn=>{i18nHooks.push(fn)};
+
+/* Snapshot y traducción del DOM estático (0 ms de sobrecarga en idioma por defecto 'es') */
+let domSnap=null;
+const SKIP_SEL="#hoy,#gestos,#cal,#cal-detail,#cal-milestones,#kd-list,#mapaGrid,#chips,[data-list],#mes,#affirm-date,#affirm-quote,#cal-prog-count,script,style,svg,noscript";
+const TRANS_ATTRS=["placeholder","data-ok","data-title","data-prompt","aria-label","title"];
+const captureStaticDOM=()=>{
+ if(domSnap)return domSnap;
+ const metaDesc=$('meta[name="description"]');
+ const snap={
+  title:document.title,
+  desc:metaDesc?metaDesc.getAttribute("content"):"",
+  texts:[],
+  attrs:[],
+  dow:$$(".cal-dow span").map(el=>({el,s:el.getAttribute("data-short")||"",m:el.getAttribute("data-med")||""}))
+ };
+ const roots=[$("#preloader"),$("main")].filter(Boolean);
+ roots.forEach(root=>{
+  const tw=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,null);
+  let node;
+  while((node=tw.nextNode())){
+   const p=node.parentElement;
+   if(!p||p.closest(SKIP_SEL))continue;
+   const raw=node.nodeValue;
+   const clean=raw.replace(/\s+/g," ").trim();
+   if(!clean||!/[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]/.test(clean))continue;
+   const lead=raw.match(/^\s*/)[0],trail=raw.match(/\s*$/)[0];
+   snap.texts.push({node,raw,clean,lead,trail});
+  }
+  root.querySelectorAll("*").forEach(el=>{
+   if(el.closest(SKIP_SEL)||el.closest(".cal-dow"))return;
+   TRANS_ATTRS.forEach(a=>{
+    if(!el.hasAttribute(a))return;
+    const v=el.getAttribute(a);
+    if(v&&v.trim())snap.attrs.push({el,a,v:v.trim()});
+   });
+  });
+ });
+ domSnap=snap;
+ return snap;
+};
+const translateStaticDOM=()=>{
+ if(currentLang==="es"&&!domSnap)return;
+ const snap=captureStaticDOM();
+ const metaDesc=$('meta[name="description"]');
+ if(currentLang==="es"){
+  document.title=snap.title;
+  if(metaDesc&&snap.desc)metaDesc.setAttribute("content",snap.desc);
+  snap.texts.forEach(t=>{t.node.nodeValue=t.raw});
+  snap.attrs.forEach(x=>{x.el.setAttribute(x.a,x.v)});
+  snap.dow.forEach(d=>{d.el.setAttribute("data-short",d.s);d.el.setAttribute("data-med",d.m)});
+  return;
+ }
+ document.title=tr(snap.title);
+ if(metaDesc&&snap.desc)metaDesc.setAttribute("content",tr(snap.desc));
+ snap.texts.forEach(t=>{
+  const mapped=tr(t.clean);
+  t.node.nodeValue=mapped!==t.clean?(t.lead+mapped+t.trail):t.raw;
+ });
+ snap.attrs.forEach(x=>{
+  const mapped=tr(x.v);
+  x.el.setAttribute(x.a,mapped);
+ });
+ if(I18N&&I18N.dow){
+  snap.dow.forEach((d,i)=>{
+   if(I18N.dow.short&&I18N.dow.short[i])d.el.setAttribute("data-short",I18N.dow.short[i]);
+   if(I18N.dow.med&&I18N.dow.med[i])d.el.setAttribute("data-med",I18N.dow.med[i]);
+  });
+ }
+};
+
 /* ===== PRELOADER (solo al iniciar) ===== */
 (()=>{
  const pl=$("#preloader");
@@ -92,16 +182,16 @@ hd.innerHTML=`<div class="hd-in">
   <div class="nav-head">
    <div class="nav-brand">
     <img src="assets/LOGOS Y MARCA/logomenu.webp" alt="Ritualogy" width="260" height="87" loading="lazy" decoding="async">
-    <span>Menú principal</span>
+    <span id="nav-head-lbl">Menú principal</span>
    </div>
    <button class="nav-close" type="button" aria-label="Cerrar menú">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
    </button>
   </div>
-  <ul>${NAV.map(([t,h],i)=>`<li><a href="${h}"${h===actual?' aria-current="page"':""}${SUB[h]?` data-sub="${SUB[h]}" title="${SUB[h]}"`:""}><span class="nav-num" aria-hidden="true">${String(i+1).padStart(2,"0")}</span><span class="nav-lbl"><span class="nav-title">${t}</span>${SUB[h]?`<small class="nav-sub">${SUB[h]}</small>`:""}</span><svg class="nav-arr" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></a></li>`).join("")}</ul>
+  <ul id="nav-list"></ul>
   <div class="nav-foot">
-   <button class="btn nav-cta" type="button" data-analisis>Hacer mi análisis capilar</button>
-   <div class="nav-meta"><span>Conecta con tu alma</span><a href="mailto:hola@ritualogy.com">hola@ritualogy.com</a></div>
+   <button class="btn nav-cta" type="button" data-analisis id="nav-cta">Hacer mi análisis capilar</button>
+   <div class="nav-meta"><span id="nav-meta-tag">Conecta con tu alma</span><a href="mailto:hola@ritualogy.com">hola@ritualogy.com</a></div>
   </div>
  </nav>
  <div class="hd-act">
@@ -110,8 +200,7 @@ hd.innerHTML=`<div class="hd-in">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 8 6 6"/><path d="m4 14 6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="m22 22-5-10-5 10"/><path d="M14 18h6"/></svg>
    </button>
    <div class="lang-menu" id="lang-menu" role="menu" aria-label="Seleccionar idioma" hidden>
-    <button type="button" role="menuitemradio" data-lang="es" aria-checked="true"><span>ES</span>Español</button>
-    <button type="button" role="menuitemradio" data-lang="en" aria-checked="false"><span>EN</span>English</button>
+    ${LANGS.map(([c,abbr,lbl],i)=>`<button type="button" role="menuitemradio" data-lang="${c}" aria-checked="${i===0?"true":"false"}"><span>${abbr}</span>${lbl}</button>`).join("")}
    </div>
   </div>
   <button class="ic-btn" id="btn-theme" type="button" aria-label="Cambiar a modo oscuro" title="Modo oscuro / día">
@@ -127,14 +216,43 @@ hd.innerHTML=`<div class="hd-in">
   </button>
   <button class="menu" type="button" aria-expanded="false" aria-controls="nav" aria-label="Abrir menú"><span></span><span></span><span></span></button>
  </div></div><div class="nav-backdrop" id="nav-backdrop" aria-hidden="true"></div>`;
+
 const menuBtn=$(".menu",hd),navEl=$("#nav",hd),navClose=$(".nav-close",navEl),navBackdrop=$("#nav-backdrop",hd);
+const renderHeader=()=>{
+ const navUl=$("#nav-list",hd);
+ navUl.innerHTML=NAV.map(([t,h],i)=>{
+  const label=tr(t),sub=SUB[h]?tr(SUB[h]):"";
+  return `<li><a href="${h}"${h===actual?' aria-current="page"':""}${sub?` data-sub="${sub}" title="${sub}"`:""}><span class="nav-num" aria-hidden="true">${String(i+1).padStart(2,"0")}</span><span class="nav-lbl"><span class="nav-title">${label}</span>${sub?`<small class="nav-sub">${sub}</small>`:""}</span><svg class="nav-arr" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></a></li>`;
+ }).join("");
+ $(".brand",hd).setAttribute("aria-label",tr("Ritualogy, inicio"));
+ navEl.setAttribute("aria-label",tr("Principal"));
+ $("#nav-head-lbl",hd).textContent=tr("Menú principal");
+ navClose.setAttribute("aria-label",tr("Cerrar menú"));
+ $("#nav-cta",hd).textContent=tr("Hacer mi análisis capilar");
+ $("#nav-meta-tag",hd).textContent=tr("Conecta con tu alma");
+ const langInfo=LANGS.find(l=>l[0]===currentLang)||LANGS[0];
+ $("#btn-lang",hd).setAttribute("aria-label",tr("Cambiar idioma"));
+ $("#btn-lang",hd).title=`${tr("Idioma")}: ${langInfo[2]}`;
+ $("#lang-menu",hd).setAttribute("aria-label",tr("Seleccionar idioma"));
+ const isDark=document.documentElement.dataset.theme==="dark";
+ $("#btn-theme",hd).setAttribute("aria-label",tr(isDark?"Cambiar a modo día":"Cambiar a modo oscuro"));
+ $("#btn-theme",hd).title=tr("Modo oscuro / día");
+ $("#btn-auth",hd).setAttribute("aria-label",tr("Acceder o registrarse"));
+ $("#btn-auth",hd).title=tr("Acceder o registrarse");
+ $("#btn-cart",hd).setAttribute("aria-label",tr("Carrito de compras"));
+ $("#btn-cart",hd).title=tr("Carrito de compras");
+ menuBtn.setAttribute("aria-label",tr(navEl.classList.contains("open")?"Cerrar menú":"Abrir menú"));
+};
+renderHeader();
+onLang(renderHeader);
+
 const setMenu=open=>{
  if(open)setLangMenu(false);
  navEl.classList.toggle("open",open);
  hd.classList.toggle("menu-open",open);
  document.documentElement.classList.toggle("nav-locked",open);
  menuBtn.setAttribute("aria-expanded",String(open));
- menuBtn.setAttribute("aria-label",open?"Cerrar menú":"Abrir menú");
+ menuBtn.setAttribute("aria-label",tr(open?"Cerrar menú":"Abrir menú"));
 };
 menuBtn.onclick=()=>setMenu(!navEl.classList.contains("open"));
 if(navClose)navClose.onclick=()=>setMenu(false);
@@ -156,44 +274,86 @@ window.addEventListener("scroll",queueScroll,{passive:true});
 
 /* ===== MODO OSCURO / DÍA ===== */
 const themeBtn=$("#btn-theme",hd);
-const applyTheme=dark=>{document.documentElement.dataset.theme=dark?"dark":"light";themeBtn.setAttribute("aria-label",dark?"Cambiar a modo día":"Cambiar a modo oscuro");themeBtn.setAttribute("aria-pressed",String(dark));try{localStorage.setItem("ritualogy-theme",dark?"dark":"light")}catch{}};
+const applyTheme=dark=>{document.documentElement.dataset.theme=dark?"dark":"light";themeBtn.setAttribute("aria-label",tr(dark?"Cambiar a modo día":"Cambiar a modo oscuro"));themeBtn.setAttribute("aria-pressed",String(dark));try{localStorage.setItem("ritualogy-theme",dark?"dark":"light")}catch{}};
 {let saved="";try{saved=localStorage.getItem("ritualogy-theme")||""}catch{}applyTheme(saved==="dark")}
 themeBtn.onclick=()=>applyTheme(document.documentElement.dataset.theme!=="dark");
 
 /* ===== IDIOMA ===== */
 const langWrap=$(".lang-wrap",hd),langBtn=$("#btn-lang",hd),langMenu=$("#lang-menu",hd);
 const setLangMenu=open=>{langMenu.hidden=!open;langBtn.setAttribute("aria-expanded",String(open))};
-const applyLang=code=>{
- const lang=code==="en"?"en":"es";
+let langReqId=0;
+const applyLang=async code=>{
+ const lang=LANG_CODES.has(code)?code:"es";
+ const reqId=++langReqId;
+ let dict=null;
+ if(lang!=="es"){
+  if(I18N_CACHE[lang]){
+   dict=I18N_CACHE[lang];
+  }else{
+   try{
+    const res=await fetch(`js/i18n/${lang}.json?v=3`);
+    if(!res.ok)throw new Error(res.status);
+    dict=await res.json();
+    I18N_CACHE[lang]=dict;
+   }catch{
+    return;
+   }
+  }
+ }
+ if(reqId!==langReqId)return;
+ currentLang=lang;
+ I18N=dict;
  document.documentElement.lang=lang;
  $$("[data-lang]",langMenu).forEach(b=>b.setAttribute("aria-checked",String(b.dataset.lang===lang)));
- langBtn.title=lang==="en"?"Idioma: English":"Idioma: Español";
  try{localStorage.setItem("ritualogy-lang",lang)}catch{}
+ translateStaticDOM();
+ i18nHooks.forEach(fn=>{try{fn()}catch{}});
 };
-{let savedLang="es";try{savedLang=localStorage.getItem("ritualogy-lang")||"es"}catch{}applyLang(savedLang)}
 langBtn.onclick=e=>{e.stopPropagation();setLangMenu(langMenu.hidden)};
-langMenu.onclick=e=>{const b=e.target.closest("[data-lang]");if(!b)return;applyLang(b.dataset.lang);setLangMenu(false)};
+langMenu.onclick=e=>{const b=e.target.closest("[data-lang]");if(!b)return;setLangMenu(false);applyLang(b.dataset.lang)};
 document.addEventListener("click",e=>{if(!langMenu.hidden&&!langWrap.contains(e.target))setLangMenu(false)});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!langMenu.hidden)setLangMenu(false)});
-$("#ft").className="ft";
-$("#ft").innerHTML=`<div class="wrap"><div class="cols">
- <div><h3>Conecta con tu alma. Vuelve a ti.</h3><p>Un universo de belleza consciente inspirado en la luna y en la tradición K-beauty.</p></div>
- <div><h3>Explora</h3><ul><li><a href="rituales.html">Rituales de Belleza</a></li><li><a href="universos.html">Nuestros Universos</a></li><li><a href="calendario-lunar.html">Calendario Lunar</a></li><li><a href="moon-club.html">Moon Club</a></li></ul></div>
- <div><h3>Carta de Luna</h3><p>Recibe la luna del mes, rituales y novedades.</p><form data-ok="Gracias. Tu primera Carta de Luna va en camino."><input type="email" required placeholder="Tu correo" aria-label="Correo"><button class="btn oro">Unirme a la Carta de Luna</button></form></div></div>
- <p class="mini"><a href="index.html#lovers">Ritualogy Lovers</a> · <a href="mailto:hola@ritualogy.com">Contacto</a> · <a href="#">Redes</a> <!-- CAMBIAR correo y redes --><br>© ${new Date().getFullYear()} Ritualogy. Orientación cosmética personalizada; no es un diagnóstico médico.</p></div>`;
+
+const ftEl=$("#ft");
+ftEl.className="ft";
+const renderFooter=()=>{
+ ftEl.innerHTML=`<div class="wrap"><div class="cols">
+  <div><h3>${tr("Conecta con tu alma. Vuelve a ti.")}</h3><p>${tr("Un universo de belleza consciente inspirado en la luna y en la tradición K-beauty.")}</p></div>
+  <div><h3>${tr("Explora")}</h3><ul><li><a href="rituales.html">${tr("Rituales de Belleza")}</a></li><li><a href="universos.html">${tr("Nuestros Universos")}</a></li><li><a href="calendario-lunar.html">${tr("Calendario Lunar")}</a></li><li><a href="moon-club.html">${tr("Moon Club")}</a></li></ul></div>
+  <div><h3>${tr("Carta de Luna")}</h3><p>${tr("Recibe la luna del mes, rituales y novedades.")}</p><form data-ok="${tr("Gracias. Tu primera Carta de Luna va en camino.")}"><input type="email" required placeholder="${tr("Tu correo")}" aria-label="${tr("Correo")}"><button class="btn oro">${tr("Unirme a la Carta de Luna")}</button></form></div></div>
+  <p class="mini"><a href="index.html#lovers">Ritualogy Lovers</a> · <a href="mailto:hola@ritualogy.com">${tr("Contacto")}</a> · <a href="#">${tr("Redes")}</a><br>© ${new Date().getFullYear()} Ritualogy. ${tr("Orientación cosmética personalizada; no es un diagnóstico médico.")}</p></div>`;
+};
+renderFooter();
+onLang(renderFooter);
 
 /* ===== TARJETAS DESDE DATOS ===== */
-$$("[data-list]").forEach(el=>{const k=el.dataset.list,btn=el.dataset.btn,cartBtn=el.dataset.cart;
- if(k==="articulos"){el.innerHTML=DATA.articulos.map(([t,c,p,i])=>`<article class="art" data-cat="${c}">${luna(p)}<div><small>${c}</small><h3>${t}</h3><details><summary>Leer adelanto</summary><p>${i}</p></details></div></article>`).join("");return}
- const items=k.split(",").flatMap(key=>DATA[key.trim()]||[]);
- el.innerHTML=items.map(o=>{
-  const acts=(btn||cartBtn)?`<div class="card-act">${btn?`<a class="btn" href="${o.href||"#"}">${btn}</a>`:""}${cartBtn?`<button class="btn oro" type="button" data-add-cart="${o.n}">${cartBtn}</button>`:""}</div>`:"";
-  return `<article class="card"><div class="orb">${luna(o.p)}</div><h3>${o.n}</h3><span class="l">${o.l}</span><p>${o.t}</p>${acts}</article>`;
- }).join("")});
+const renderLists=()=>{
+ $$("[data-list]").forEach(el=>{
+  const k=el.dataset.list;
+  if(el._btn===undefined)el._btn=el.dataset.btn||"";
+  if(el._cart===undefined)el._cart=el.dataset.cart||"";
+  const btn=el._btn?tr(el._btn):"",cartBtn=el._cart?tr(el._cart):"";
+  if(k==="articulos"){
+   el.innerHTML=DATA.articulos.map(([t,c,p,i])=>`<article class="art" data-cat="${c}">${luna(p)}<div><small>${tr(c)}</small><h3>${tr(t)}</h3><details><summary>${tr("Leer adelanto")}</summary><p>${tr(i)}</p></details></div></article>`).join("");
+   return;
+  }
+  const items=k.split(",").flatMap(key=>DATA[key.trim()]||[]);
+  el.innerHTML=items.map(o=>{
+   const acts=(btn||cartBtn)?`<div class="card-act">${btn?`<a class="btn" href="${o.href||"#"}">${btn}</a>`:""}${cartBtn?`<button class="btn oro" type="button" data-add-cart="${o.n}">${cartBtn}</button>`:""}</div>`:"";
+   return `<article class="card"><div class="orb">${luna(o.p)}</div><h3>${tr(o.n)}</h3><span class="l">${tr(o.l)}</span><p>${tr(o.t)}</p>${acts}</article>`;
+  }).join("");
+ });
+};
+renderLists();
+onLang(renderLists);
 
 /* ===== LUNA DE HOY (bloque) ===== */
 const hoy=fase(Date.now()),ih=idx(hoy);
-if($("#hoy"))$("#hoy").innerHTML=`${luna(hoy)}<div><h3>${NOMBRES[ih]}</h3><p>Gesto de hoy: <strong>${GESTOS[ih]}</strong>. Ritual sugerido: ${DATA.lineas[LINEA[ih]].n}.</p><a class="btn" href="calendario-lunar.html">Ver el calendario del mes</a></div>`;
+const renderHoy=()=>{
+ if($("#hoy"))$("#hoy").innerHTML=`${luna(hoy)}<div><h3>${tr(NOMBRES[ih])}</h3><p>${tr("Gesto de hoy:")} <strong>${tr(GESTOS[ih])}</strong>. ${tr("Ritual sugerido:")} ${tr(DATA.lineas[LINEA[ih]].n)}.</p><a class="btn" href="calendario-lunar.html">${tr("Ver el calendario del mes")}</a></div>`;
+};
+renderHoy();
+onLang(renderHoy);
 
 /* ===== CALENDARIO MENSUAL (DISEÑO EDITORIAL + INTERACTIVIDAD) ===== */
 if($("#cal")){
@@ -333,23 +493,30 @@ if($("#cal")){
   if(p<.75)return"revelar";
   return"soltar";
  };
+ const getAffirm=i=>(I18N&&I18N.affirmations&&I18N.affirmations[i])||AFFIRMATIONS[i];
+ const getRitualDia=i=>{
+  const [ico,t,d]=RITUAL_DIAS[i];
+  const loc=I18N&&I18N.ritualDias&&I18N.ritualDias[i];
+  return [ico,loc?loc[0]:t,loc?loc[1]:d];
+ };
+ const getMonths=()=>((I18N&&I18N.months&&I18N.months.length===12)?I18N.months:["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"]);
 
  const renderProgress=(y,m,n)=>{
   const p=getProgress(y,m);
   let count=0;
   for(let i=1;i<=n;i++)if(p[i])count++;
   const pct=Math.round((count/n)*100);
-  if(progCount)progCount.textContent=`${count} / ${n} rituales completados`;
+  if(progCount)progCount.textContent=`${count} / ${n} ${tr("rituales completados")}`;
   if(progFill)progFill.style.width=`${pct}%`;
   if(progTrack)progTrack.setAttribute("aria-valuenow",String(pct));
   if(milesEl){
    const milestones=[
-    {days:7,label:"Semilla Lunar",icon:"🌱"},
-    {days:14,label:"Mujer en Expansión",icon:"✨"},
-    {days:21,label:"Ritual Consolidado",icon:"🌙"},
-    {days:n,label:"Revelación Ritualogy",icon:"🌕"}
+    {days:7,label:tr("Semilla Lunar"),icon:"🌱"},
+    {days:14,label:tr("Mujer en Expansión"),icon:"✨"},
+    {days:21,label:tr("Ritual Consolidado"),icon:"🌙"},
+    {days:n,label:tr("Revelación Ritualogy"),icon:"🌕"}
    ];
-   milesEl.innerHTML=milestones.map(ms=>`<div class="cal-mile${count>=ms.days?" reached":""}"><span class="cal-mile-ico" aria-hidden="true">${ms.icon}</span><span class="cal-mile-days">${ms.days} días</span><span class="cal-mile-lbl">${ms.label}</span></div>`).join("");
+   milesEl.innerHTML=milestones.map(ms=>`<div class="cal-mile${count>=ms.days?" reached":""}"><span class="cal-mile-ico" aria-hidden="true">${ms.icon}</span><span class="cal-mile-days">${ms.days} ${tr("días")}</span><span class="cal-mile-lbl">${ms.label}</span></div>`).join("");
   }
  };
 
@@ -367,30 +534,31 @@ if($("#cal")){
   if(!item||!detEl)return;
   const info=PHASE_INFO[item.phaseKey];
   const isDone=!!getProgress(item.y,item.m)[item.d];
+  const dateFmt=new Date(item.y,item.m,item.d).toLocaleDateString(currentLang,{day:"numeric",month:"long",year:"numeric"});
   detEl.hidden=false;
   detEl.innerHTML=`
    <div class="cal-det-top">
     <div class="cal-det-moon">${luna(item.p)}</div>
     <div class="cal-det-meta">
-     <div class="cal-det-date">${item.d} de ${item.monthName} de ${item.y}</div>
-     <div class="cal-det-phase">${item.phaseName} · ${item.illum}% de luz</div>
+     <div class="cal-det-date">${dateFmt}</div>
+     <div class="cal-det-phase">${item.phaseName} · ${item.illum}% ${tr("de luz")}</div>
     </div>
-    <span class="cal-det-badge">${info.badge} — ${info.label}${item.keyTitle?` · ${item.keyTitle}`:""}</span>
+    <span class="cal-det-badge">${tr(info.badge)} — ${tr(info.label)}${item.keyTitle?` · ${item.keyTitle}`:""}</span>
    </div>
-   <p class="cal-det-text">${info.text}</p>
-   <div class="cal-det-ritual"><strong>Ritual sugerido hoy: ${item.ritualTitle}.</strong> ${item.ritualDesc}</div>
-   <div class="cal-det-tip"><span aria-hidden="true">🌙</span><span>${info.tip}</span></div>
-   ${item.fest?`<div class="cal-det-fest"><div class="cal-det-fest-title">${item.fest.icon} ${item.fest.name}</div><p>${item.fest.text}</p><p><strong>Para tu cabello:</strong> ${item.fest.hair}</p></div>`:""}
+   <p class="cal-det-text">${tr(info.text)}</p>
+   <div class="cal-det-ritual"><strong>${tr("Ritual sugerido hoy:")} ${item.ritualTitle}.</strong> ${item.ritualDesc}</div>
+   <div class="cal-det-tip"><span aria-hidden="true">🌙</span><span>${tr(info.tip)}</span></div>
+   ${item.fest?`<div class="cal-det-fest"><div class="cal-det-fest-title">${item.fest.icon} ${tr(item.fest.name)}</div><p>${tr(item.fest.text)}</p><p><strong>${tr("Para tu cabello:")}</strong> ${tr(item.fest.hair)}</p></div>`:""}
    <div class="cal-det-affirm">
-    <span class="cal-det-eyebrow">Hoy me recuerdo</span>
+    <span class="cal-det-eyebrow">${tr("Hoy me recuerdo")}</span>
     <p class="cal-det-quote">“${item.affirmation}”</p>
-    <span class="cal-det-seal">${RITUALOGY_SEAL}</span>
+    <span class="cal-det-seal">${tr(RITUALOGY_SEAL)}</span>
    </div>
    <div class="cal-det-actions">
     <button class="cal-done-btn${isDone?" is-done":""}" type="button" data-toggle-ritual="${item.d}" aria-pressed="${isDone}">
-     ${isDone?"✨ Ritual completado":"✓ Hice mi ritual"}
+     ${tr(isDone?"✨ Ritual completado":"✓ Hice mi ritual")}
     </button>
-    <button class="cal-act-btn ghost" type="button" data-ver-tarjeta="${item.d}">Ver mi tarjeta ↓</button>
+    <button class="cal-act-btn ghost" type="button" data-ver-tarjeta="${item.d}">${tr("Ver mi tarjeta ↓")}</button>
    </div>`;
   if(scroll)detEl.scrollIntoView({behavior:"smooth",block:"nearest"});
  };
@@ -456,18 +624,18 @@ if($("#cal")){
   x.fillText(`${item.monthName.toUpperCase()} · ${item.d}`,W/2,205);
   x.strokeStyle="rgba(221,200,153,.45)";x.lineWidth=1.5;x.beginPath();x.moveTo(410,255);x.lineTo(670,255);x.stroke();
   x.fillStyle="#DDC899";x.font='400 24px Poppins,sans-serif';
-  x.fillText("HOY ME RECUERDO",W/2,440);
+  x.fillText(tr("HOY ME RECUERDO"),W/2,440);
   x.fillStyle="#F1EBDF";x.font='italic 56px "Cormorant Garamond",serif';
   const lines=wrapCanvasLines(x,`“${item.affirmation}”`,820,5);
   const startY=560-((lines.length-1)*34);
   lines.forEach((ln,i)=>x.fillText(ln,W/2,startY+i*76));
   x.fillStyle="#DDC899";x.font='italic 40px "Cormorant Garamond",serif';
-  x.fillText(RITUALOGY_SEAL,W/2,970);
+  x.fillText(tr(RITUALOGY_SEAL),W/2,970);
   x.strokeStyle="rgba(221,200,153,.4)";x.beginPath();x.moveTo(390,1085);x.lineTo(690,1085);x.stroke();
   x.fillStyle="#DDC899";x.font='400 44px "Cormorant Garamond",serif';
   x.fillText("☾",W/2,1165);
   x.fillStyle="rgba(241,235,223,.78)";x.font='400 20px Poppins,sans-serif';
-  x.fillText("CONECTA CON TU ALMA · RITUALOGY",W/2,1220);
+  x.fillText(tr("CONECTA CON TU ALMA · RITUALOGY"),W/2,1220);
   return c;
  };
 
@@ -483,8 +651,8 @@ if($("#cal")){
     a.href=c.toDataURL("image/png");
     a.download=`afirmacion-ritualogy-${item.y}-${String(item.m+1).padStart(2,"0")}-${String(item.d).padStart(2,"0")}.png`;
     a.click();
-    setAffirmStatus("Tarjeta descargada ✓");
-   }catch{setAffirmStatus("No se pudo generar la tarjeta en este navegador.")}
+    setAffirmStatus(tr("Tarjeta descargada ✓"));
+   }catch{setAffirmStatus(tr("No se pudo generar la tarjeta en este navegador."))}
   });
  }
 
@@ -492,36 +660,36 @@ if($("#cal")){
   affirmShare.addEventListener("click",async()=>{
    const item=monthData[selectedDay-1];
    if(!item)return;
-   const shareText=`${item.monthName.toUpperCase()} · ${item.d}\n“${item.affirmation}”\n${RITUALOGY_SEAL} · Ritualogy`;
+   const shareText=`${item.monthName.toUpperCase()} · ${item.d}\n“${item.affirmation}”\n${tr(RITUALOGY_SEAL)} · Ritualogy`;
    try{
     const c=await buildAffirmationCanvas(item);
     const blob=await new Promise(res=>c.toBlob(res,"image/png"));
     if(blob&&navigator.canShare){
      const file=new File([blob],`afirmacion-ritualogy-${item.d}.png`,{type:"image/png"});
      if(navigator.canShare({files:[file]})){
-      await navigator.share({files:[file],title:"Afirmación Lunar · Ritualogy",text:shareText});
-      setAffirmStatus("Tarjeta compartida ✓");
+      await navigator.share({files:[file],title:tr("Afirmación Lunar · Ritualogy"),text:shareText});
+      setAffirmStatus(tr("Tarjeta compartida ✓"));
       return;
      }
     }
     if(navigator.share){
-     await navigator.share({title:"Afirmación Lunar · Ritualogy",text:shareText});
-     setAffirmStatus("Afirmación compartida ✓");
+     await navigator.share({title:tr("Afirmación Lunar · Ritualogy"),text:shareText});
+     setAffirmStatus(tr("Afirmación compartida ✓"));
      return;
     }
     if(navigator.clipboard&&navigator.clipboard.writeText){
      await navigator.clipboard.writeText(shareText);
-     setAffirmStatus("Afirmación copiada para compartir ✓");
+     setAffirmStatus(tr("Afirmación copiada para compartir ✓"));
      return;
     }
     const a=document.createElement("a");
     a.href=c.toDataURL("image/png");
     a.download=`afirmacion-ritualogy-${item.d}.png`;
     a.click();
-    setAffirmStatus("Tarjeta descargada para compartir ✓");
+    setAffirmStatus(tr("Tarjeta descargada para compartir ✓"));
    }catch(err){
     if(err&&err.name==="AbortError")return;
-    setAffirmStatus("Afirmación lista para compartir.");
+    setAffirmStatus(tr("Afirmación lista para compartir."));
    }
   });
  }
@@ -550,19 +718,19 @@ if($("#cal")){
   if(!kdListEl)return;
   let items=[];
   if(y===2026&&m===11){
-   items=KEYDAYS_DIC_2026;
+   items=KEYDAYS_DIC_2026.map(k=>({day:k.day,date:tr(k.date),phase:tr(k.phase),title:tr(k.title),text:tr(k.text),time:tr(k.time)}));
   }else{
    items=monthData.filter(it=>it.keyTitle).map(it=>{
     const info=PHASE_INFO[it.phaseKey];
-    const wd=new Date(it.y,it.m,it.d).toLocaleDateString("es",{weekday:"long"});
+    const wd=new Date(it.y,it.m,it.d).toLocaleDateString(currentLang,{weekday:"long"});
     const wCap=wd.charAt(0).toUpperCase()+wd.slice(1);
     return{
      day:it.d,
      date:`${wCap} ${it.d}`,
-     phase:`${it.phaseName} · ${info.label}`,
+     phase:`${it.phaseName} · ${tr(info.label)}`,
      title:`${it.keyTitle}.`,
      text:it.ritualDesc,
-     time:info.tip.replace(/<[^>]+>/g,"")
+     time:tr(info.tip).replace(/<[^>]+>/g,"")
     };
    });
   }
@@ -578,16 +746,20 @@ if($("#cal")){
 
  /* Velas interactivas (Día de las Velitas) + botón Mapa 2027 */
  const candlePrompt=$("#candlePrompt");
- $$(".candle").forEach(b=>b.addEventListener("click",()=>{
-  const litNow=b.classList.toggle("lit");
-  b.setAttribute("aria-pressed",String(litNow));
+ const renderCandles=()=>{
   const lit=$$(".candle.lit");
   if(candlePrompt){
    candlePrompt.innerHTML=lit.length
     ?lit.map(l=>`<strong>${l.dataset.title}:</strong> ${l.dataset.prompt}`).join("<br>")
-    :"Toca una vela para encenderla.";
+    :tr("Toca una vela para encenderla.");
   }
+ };
+ $$(".candle").forEach(b=>b.addEventListener("click",()=>{
+  const litNow=b.classList.toggle("lit");
+  b.setAttribute("aria-pressed",String(litNow));
+  renderCandles();
  }));
+ onLang(renderCandles);
  const goMapaBtn=$("#go-mapa-btn"),mapaSec=$("#cal-mapa");
  if(goMapaBtn&&mapaSec)goMapaBtn.onclick=()=>mapaSec.scrollIntoView({behavior:"smooth",block:"start"});
 
@@ -595,27 +767,32 @@ if($("#cal")){
  const mapaGrid=$("#mapaGrid"),mapaLetter=$("#mapaLetter"),mapaSaveBtn=$("#mapaSaveBtn"),mapaCardBtn=$("#mapaCardBtn"),mapaStatusEl=$("#mapaStatus"),mapaPreview=$("#mapaPreview");
  if(mapaGrid&&mapaLetter){
   const MAPA_KEY="ritualogy-mapa-2027";
-  const MESES=["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"];
   const loadMapa=()=>{try{return JSON.parse(localStorage.getItem(MAPA_KEY))||{}}catch{return{}}};
   const mapaValues=()=>$$("input",mapaGrid).map(i=>i.value.trim());
   const setMapaStatus=t=>{if(mapaStatusEl)mapaStatusEl.textContent=t};
   const saveMapa=()=>{
    try{
     localStorage.setItem(MAPA_KEY,JSON.stringify({m:mapaValues(),letter:mapaLetter.value}));
-    setMapaStatus("Guardado en este dispositivo ✓");
-   }catch{setMapaStatus("No se pudo guardar en este navegador.")}
+    setMapaStatus(tr("Guardado en este dispositivo ✓"));
+   }catch{setMapaStatus(tr("No se pudo guardar en este navegador."))}
   };
   const saved=loadMapa(),vals=saved.m||[];
   let timer;
-  MESES.forEach((mes,i)=>{
-   const lbl=document.createElement("label");
-   lbl.className="mapa-item";
-   lbl.innerHTML=`<span>${mes}</span><input type="text" maxlength="60" placeholder="Mi intención..." aria-label="Intención de ${mes}">`;
-   const inp=$("input",lbl);
-   inp.value=vals[i]||"";
-   inp.addEventListener("input",()=>{clearTimeout(timer);timer=setTimeout(saveMapa,600)});
-   mapaGrid.appendChild(lbl);
-  });
+  const buildMapaGrid=()=>{
+   const prevVals=mapaGrid.children.length?mapaValues():vals;
+   mapaGrid.innerHTML="";
+   getMonths().forEach((mes,i)=>{
+    const lbl=document.createElement("label");
+    lbl.className="mapa-item";
+    lbl.innerHTML=`<span>${mes}</span><input type="text" maxlength="60" placeholder="${tr("Mi intención...")}" aria-label="${mes}">`;
+    const inp=$("input",lbl);
+    inp.value=prevVals[i]||"";
+    inp.addEventListener("input",()=>{clearTimeout(timer);timer=setTimeout(saveMapa,600)});
+    mapaGrid.appendChild(lbl);
+   });
+  };
+  buildMapaGrid();
+  onLang(buildMapaGrid);
   mapaLetter.value=saved.letter||"";
   mapaLetter.addEventListener("input",()=>{clearTimeout(timer);timer=setTimeout(saveMapa,600)});
   if(mapaSaveBtn)mapaSaveBtn.addEventListener("click",saveMapa);
@@ -641,11 +818,11 @@ if($("#cal")){
     x.font='500 32px "Cormorant Garamond",serif';
     x.fillText("RITUALOGY",W/2,188);
     x.font='400 34px Poppins,sans-serif';
-    x.fillText("MI MAPA 2027",W/2,272);
+    x.fillText(tr("MI MAPA 2027"),W/2,272);
     x.font='italic 36px "Cormorant Garamond",serif';x.fillStyle="#F2C9CF";
-    x.fillText("12 intenciones para florecer",W/2,324);
+    x.fillText(tr("12 intenciones para florecer"),W/2,324);
     const curVals=mapaValues();
-    MESES.forEach((mes,i)=>{
+    getMonths().forEach((mes,i)=>{
      const col=i<6?0:1,row=i%6;
      const cx=col?570:90,cy=415+row*126;
      x.textAlign="left";
@@ -660,19 +837,19 @@ if($("#cal")){
     });
     x.strokeStyle="rgba(221,200,153,.4)";x.lineWidth=1.5;x.beginPath();x.moveTo(380,1195);x.lineTo(700,1195);x.stroke();
     x.textAlign="center";x.fillStyle="#DDC899";x.font='italic 40px "Cormorant Garamond",serif';
-    x.fillText(RITUALOGY_SEAL,W/2,1248);
+    x.fillText(tr(RITUALOGY_SEAL),W/2,1248);
     x.fillStyle="rgba(241,235,223,.75)";x.font='400 19px Poppins,sans-serif';
-    x.fillText("RITUALOGY · CONECTA CON TU ALMA",W/2,1296);
+    x.fillText(tr("RITUALOGY · CONECTA CON TU ALMA"),W/2,1296);
 
     if(mapaPreview){
      mapaPreview.innerHTML="";
      let url=null;
      try{url=c.toDataURL("image/png")}catch{}
      if(url){
-      const img=new Image();img.src=url;img.alt="Mi Mapa 2027";
+      const img=new Image();img.src=url;img.alt=tr("Mi Mapa 2027");
       mapaPreview.appendChild(img);
       const act=document.createElement("div");act.className="mapa-actions";
-      act.innerHTML=`<a class="cal-done-btn" download="mi-mapa-2027.png" href="${url}">Descargar</a><button class="cal-act-btn ghost" type="button" id="mapaShareBtn">Compartir ↗</button>`;
+      act.innerHTML=`<a class="cal-done-btn" download="mi-mapa-2027.png" href="${url}">${tr("Descargar")}</a><button class="cal-act-btn ghost" type="button" id="mapaShareBtn">${tr("Compartir ↗")}</button>`;
       mapaPreview.appendChild(act);
       $("#mapaShareBtn",act).addEventListener("click",()=>{
        c.toBlob(async blob=>{
@@ -680,7 +857,7 @@ if($("#cal")){
          if(blob&&navigator.canShare){
           const file=new File([blob],"mi-mapa-2027.png",{type:"image/png"});
           if(navigator.canShare({files:[file]})){
-           await navigator.share({files:[file],title:"Mi Mapa 2027",text:`${RITUALOGY_SEAL} · Ritualogy`});
+           await navigator.share({files:[file],title:tr("Mi Mapa 2027"),text:`${tr(RITUALOGY_SEAL)} · Ritualogy`});
            return;
           }
          }
@@ -690,7 +867,7 @@ if($("#cal")){
       });
      }else{
       mapaPreview.appendChild(c);
-      setMapaStatus("Para descargar la tarjeta, abre la página en un servidor local o publicada.");
+      setMapaStatus(tr("Para descargar la tarjeta, abre la página en un servidor local o publicada."));
      }
      mapaPreview.scrollIntoView({behavior:"smooth",block:"nearest"});
     }
@@ -698,9 +875,9 @@ if($("#cal")){
   }
  }
 
- const pintar=()=>{
+ const pintar=(keepSelected=false)=>{
   const y=f.getFullYear(),m=f.getMonth(),n=new Date(y,m+1,0).getDate(),off=(f.getDay()+6)%7,hh=new Date();
-  const monthName=f.toLocaleDateString("es",{month:"long"});
+  const monthName=f.toLocaleDateString(currentLang,{month:"long"});
   $("#mes").textContent=`${monthName} ${y}`;
   const ps=Array.from({length:n},(_,i)=>fase(new Date(y,m,i+1,12).getTime()));
   const keyMap=new Map();
@@ -722,17 +899,18 @@ if($("#cal")){
    const fest=(m===11)?(FEST_DIC[i]||null):null;
    const festCls=fest?" fest":"";
    const phaseKey=phaseKeyFrom(p,pi);
-   const affirmation=AFFIRMATIONS[(i-1)%AFFIRMATIONS.length];
+   const affirmation=getAffirm((i-1)%AFFIRMATIONS.length);
    if(pi!==undefined){
     if(!firstKeyDay)firstKeyDay=i;
     const c=PHASE_CARDS[pi];
-    monthData.push({d:i,m,y,monthName,p,illum,phaseKey,phaseName:c.t,keyTitle:c.s,ritualTitle:c.s,ritualDesc:c.d,affirmation,fest});
-    h+=`<div class="day ${c.cls}${es?" hoy-d":""}${doneCls}${festCls}" data-day="${i}" role="button" tabindex="0" aria-pressed="false" aria-label="${i} de ${monthName}: ${c.t} · ${c.s}"><span class="day-num">${i}</span>${CAL_ICO[c.ico]}<strong class="day-t">${c.t}</strong><span class="day-sub">${c.s}</span><p class="day-d">${c.d}</p></div>`;
+    const ct=tr(c.t),cs=tr(c.s),cd=tr(c.d);
+    monthData.push({d:i,m,y,monthName,p,illum,phaseKey,phaseName:ct,keyTitle:cs,ritualTitle:cs,ritualDesc:cd,affirmation,fest});
+    h+=`<div class="day ${c.cls}${es?" hoy-d":""}${doneCls}${festCls}" data-day="${i}" role="button" tabindex="0" aria-pressed="false" aria-label="${i} ${monthName}: ${ct} · ${cs}"><span class="day-num">${i}</span>${CAL_ICO[c.ico]}<strong class="day-t">${ct}</strong><span class="day-sub">${cs}</span><p class="day-d">${cd}</p></div>`;
    }else{
-    const [ico,t,d]=RITUAL_DIAS[rIdx%RITUAL_DIAS.length];rIdx++;
-    const pName=NOMBRES[idx(p)];
+    const [ico,t,d]=getRitualDia(rIdx%RITUAL_DIAS.length);rIdx++;
+    const pName=tr(NOMBRES[idx(p)]);
     monthData.push({d:i,m,y,monthName,p,illum,phaseKey,phaseName:pName,keyTitle:"",ritualTitle:t,ritualDesc:d,affirmation,fest});
-    h+=`<div class="day${es?" hoy-d":""}${doneCls}${festCls}" data-day="${i}" role="button" tabindex="0" aria-pressed="false" title="${pName}" aria-label="${i} de ${monthName}: ${pName} · ${t}"><span class="day-num">${i}</span>${CAL_ICO[ico]}<strong class="day-t">${t}</strong><p class="day-d">${d}</p></div>`;
+    h+=`<div class="day${es?" hoy-d":""}${doneCls}${festCls}" data-day="${i}" role="button" tabindex="0" aria-pressed="false" title="${pName}" aria-label="${i} ${monthName}: ${pName} · ${t}"><span class="day-num">${i}</span>${CAL_ICO[ico]}<strong class="day-t">${t}</strong><p class="day-d">${d}</p></div>`;
    }
   }
   const rem=(7-((off+n)%7))%7;
@@ -740,31 +918,63 @@ if($("#cal")){
   calEl.innerHTML=h;
   renderProgress(y,m,n);
   renderKeyDays(y,m);
-  const defaultDay=(hh.getFullYear()===y&&hh.getMonth()===m)?hh.getDate():(firstKeyDay||1);
+  const defaultDay=(keepSelected&&selectedDay>=1&&selectedDay<=n)?selectedDay:((hh.getFullYear()===y&&hh.getMonth()===m)?hh.getDate():(firstKeyDay||1));
   selectDay(defaultDay,false);
  };
- $("#ant").onclick=()=>{f.setMonth(f.getMonth()-1);pintar()};
- $("#sig").onclick=()=>{f.setMonth(f.getMonth()+1);pintar()};
- pintar();
+ $("#ant").onclick=()=>{f.setMonth(f.getMonth()-1);pintar(false)};
+ $("#sig").onclick=()=>{f.setMonth(f.getMonth()+1);pintar(false)};
+ pintar(false);
+ onLang(()=>pintar(true));
 }
 
 /* ===== FILTRO DEL JOURNAL ===== */
-if($("#chips")){const cats=["Todas",...new Set(DATA.articulos.map(a=>a[1]))];
- $("#chips").innerHTML=cats.map((c,i)=>`<button aria-pressed="${i==0}">${c}</button>`).join("");
- $("#chips").onclick=e=>{const b=e.target.closest("button");if(!b)return;$$("#chips button").forEach(x=>x.setAttribute("aria-pressed",x===b));
-  $$(".art").forEach(a=>a.hidden=b.textContent!=="Todas"&&a.dataset.cat!==b.textContent)}}
+if($("#chips")){
+ const cats=["Todas",...new Set(DATA.articulos.map(a=>a[1]))];
+ let activeCat="Todas";
+ const renderChips=()=>{
+  $("#chips").innerHTML=cats.map(c=>`<button data-cat="${c}" aria-pressed="${c===activeCat}">${tr(c)}</button>`).join("");
+  $$(".art").forEach(a=>a.hidden=activeCat!=="Todas"&&a.dataset.cat!==activeCat);
+ };
+ $("#chips").onclick=e=>{
+  const b=e.target.closest("button");if(!b)return;
+  activeCat=b.dataset.cat;
+  renderChips();
+ };
+ renderChips();
+ onLang(renderChips);
+}
 
 /* ===== FORMULARIOS (solo frontend: confirmación local) ===== */
-$$("form[data-ok]").forEach(f=>f.addEventListener("submit",e=>{e.preventDefault();const o=document.createElement("p");o.className="ok";o.setAttribute("role","status");o.textContent=f.dataset.ok;f.replaceWith(o)}));
+document.addEventListener("submit",e=>{
+ const form=e.target.closest("form[data-ok]");
+ if(!form)return;
+ e.preventDefault();
+ const o=document.createElement("p");
+ o.className="ok";o.setAttribute("role","status");
+ o.textContent=tr(form.dataset.ok);
+ form.replaceWith(o);
+});
 
 /* ===== ANÁLISIS CAPILAR (orientación cosmética, no diagnóstico) ===== */
 const dlg=document.createElement("dialog");dlg.setAttribute("aria-labelledby","at");
-dlg.innerHTML=`<h2 id="at">Tu cabello te está hablando</h2><form id="aq" style="max-width:none">
- <fieldset><legend>Hoy tu cabello se siente…</legend>${[["Seco u opaco",1],["Sin fuerza",4],["Sin brillo",2],["Cansado, pide renovarse",0]].map(([t,v],i)=>`<label><input type="radio" name="a" value="${v}"${i?"":" required"}>${t}</label>`).join("")}</fieldset>
- <fieldset><legend>¿Cuándo prefieres tu ritual?</legend>${[["De noche, antes de dormir","Baño de luna"],["Durante el día","Glow Ritual"],["Quiero cuidarme desde adentro","BioFortify"]].map(([t,v],i)=>`<label><input type="radio" name="b" value="${v}"${i?"":" required"}>${t}</label>`).join("")}</fieldset>
- <button class="btn">Ver mi ritual</button> <button type="button" class="btn oro" data-x>Cerrar</button></form><div id="ar" hidden></div>
- <p class="note">Orientación cosmética personalizada; no es un diagnóstico médico.</p>`;
+const renderAnalysis=()=>{
+ dlg.innerHTML=`<h2 id="at">${tr("Tu cabello te está hablando")}</h2><form id="aq" style="max-width:none">
+  <fieldset><legend>${tr("Hoy tu cabello se siente…")}</legend>${[["Seco u opaco",1],["Sin fuerza",4],["Sin brillo",2],["Cansado, pide renovarse",0]].map(([t,v],i)=>`<label><input type="radio" name="a" value="${v}"${i?"":" required"}>${tr(t)}</label>`).join("")}</fieldset>
+  <fieldset><legend>${tr("¿Cuándo prefieres tu ritual?")}</legend>${[["De noche, antes de dormir","Baño de luna"],["Durante el día","Glow Ritual"],["Quiero cuidarme desde adentro","BioFortify"]].map(([t,v],i)=>`<label><input type="radio" name="b" value="${v}"${i?"":" required"}>${tr(t)}</label>`).join("")}</fieldset>
+  <button class="btn">${tr("Ver mi ritual")}</button> <button type="button" class="btn oro" data-x>${tr("Cerrar")}</button></form><div id="ar" hidden></div>
+  <p class="note">${tr("Orientación cosmética personalizada; no es un diagnóstico médico.")}</p>`;
+ $("[data-x]",dlg).onclick=()=>dlg.close();
+ $("#aq",dlg).onsubmit=e=>{
+  e.preventDefault();
+  const d=new FormData(e.target),l=DATA.lineas[d.get("a")];
+  $("#aq",dlg).hidden=true;$("#ar",dlg).hidden=false;
+  $("#ar",dlg).innerHTML=`<h3>${tr(l.n)}</h3><p>${tr(l.t)}</p><p>${tr("Para acompañarlo:")} <strong>${tr(d.get("b"))}</strong>.</p><a class="btn" href="rituales.html">${tr("Entrar al ritual")}</a>`;
+ };
+};
+renderAnalysis();
 document.body.append(dlg);
+onLang(renderAnalysis);
+
 let lockedScrollY=0,scrollLocked=false;
 const syncModalLock=()=>{
  const anyOpen=$$("dialog[open]").length>0;
@@ -792,13 +1002,15 @@ const syncModalLock=()=>{
  }
 };
 const openModal=d=>{if(!d.open)d.showModal();syncModalLock()};
-$$("[data-analisis]").forEach(b=>b.onclick=()=>openModal(dlg));$("[data-x]",dlg).onclick=()=>dlg.close();
+document.addEventListener("click",e=>{if(e.target.closest("[data-analisis]"))openModal(dlg)});
 dlg.addEventListener("close",syncModalLock);
-$("#aq").onsubmit=e=>{e.preventDefault();const d=new FormData(e.target),l=DATA.lineas[d.get("a")];
- $("#aq").hidden=true;$("#ar").hidden=false;$("#ar").innerHTML=`<h3>${l.n}</h3><p>${l.t}</p><p>Para acompañarlo: <strong>${d.get("b")}</strong>.</p><a class="btn" href="rituales.html">Entrar al ritual</a>`};
 
 /* ===== CINCO GESTOS (Home) ===== */
-if($("#gestos"))$("#gestos").innerHTML=[["Abrir",.08],["Nutrir",.3],["Soltar",.9],["Sellar",.62],["Brillar",.5]].map(([t,p])=>`<div>${luna(p)}${t}</div>`).join("");
+const renderGestos=()=>{
+ if($("#gestos"))$("#gestos").innerHTML=[["Abrir",.08],["Nutrir",.3],["Soltar",.9],["Sellar",.62],["Brillar",.5]].map(([t,p])=>`<div>${luna(p)}${tr(t)}</div>`).join("");
+};
+renderGestos();
+onLang(renderGestos);
 
 /* ===== PESTAÑAS (Rituales de belleza) ===== */
 $$("[role=tablist]").forEach(tl=>tl.addEventListener("click",e=>{const b=e.target.closest("[role=tab]");if(!b)return;
@@ -806,110 +1018,164 @@ $$("[role=tablist]").forEach(tl=>tl.addEventListener("click",e=>{const b=e.targe
 
 /* ===== MODALES DE USUARIO Y CARRITO ===== */
 const authDlg=document.createElement("dialog");authDlg.className="mini-dlg";authDlg.setAttribute("aria-labelledby","auth-t");
-authDlg.innerHTML=`<div class="dlg-top"><h2 id="auth-t" class="dlg-brand"><img class="dlg-logo" src="assets/LOGOS Y MARCA/logomenu.webp" alt="Ritualogy · Conecta con tu alma" width="260" height="87" loading="lazy" decoding="async"></h2><button type="button" class="dlg-x" aria-label="Cerrar">✕</button></div>
- <form id="auth-form" style="max-width:none">
-  <label class="auth-reg" hidden>Nombre<input type="text" name="name" autocomplete="name" placeholder="Tu nombre"></label>
-  <label>Correo electrónico<input type="email" name="email" required autocomplete="email" placeholder="hola@ejemplo.com"></label>
-  <label class="auth-pass">Contraseña<input type="password" name="pass" required autocomplete="current-password" placeholder="••••••••"></label>
-  <label class="auth-reg" hidden>Repetir contraseña<input type="password" name="pass2" autocomplete="new-password" placeholder="••••••••"></label>
-  <button class="btn" type="submit" id="auth-submit">Iniciar sesión</button>
-  <div class="auth-links" id="auth-links"></div>
- </form><p class="ok" id="auth-ok" hidden role="status"></p>`;
-document.body.append(authDlg);
 let authMode="login";
-const passIn=$('input[name="pass"]',authDlg),pass2In=$('input[name="pass2"]',authDlg);
-[passIn,pass2In].forEach(i=>i.addEventListener("input",()=>pass2In.setCustomValidity("")));
+const renderAuthUI=()=>{
+ authDlg.innerHTML=`<div class="dlg-top"><h2 id="auth-t" class="dlg-brand"><img class="dlg-logo" src="assets/LOGOS Y MARCA/logomenu.webp" alt="Ritualogy · Conecta con tu alma" width="260" height="87" loading="lazy" decoding="async"></h2><button type="button" class="dlg-x" aria-label="${tr("Cerrar")}">✕</button></div>
+  <form id="auth-form" style="max-width:none">
+   <label class="auth-reg" hidden>${tr("Nombre")}<input type="text" name="name" autocomplete="name" placeholder="${tr("Tu nombre")}"></label>
+   <label>${tr("Correo electrónico")}<input type="email" name="email" required autocomplete="email" placeholder="hola@ejemplo.com"></label>
+   <label class="auth-pass">${tr("Contraseña")}<input type="password" name="pass" required autocomplete="current-password" placeholder="••••••••"></label>
+   <label class="auth-reg" hidden>${tr("Repetir contraseña")}<input type="password" name="pass2" autocomplete="new-password" placeholder="••••••••"></label>
+   <button class="btn" type="submit" id="auth-submit">${tr("Iniciar sesión")}</button>
+   <div class="auth-links" id="auth-links"></div>
+  </form><p class="ok" id="auth-ok" hidden role="status"></p>`;
+ const passIn=$('input[name="pass"]',authDlg),pass2In=$('input[name="pass2"]',authDlg);
+ [passIn,pass2In].forEach(i=>i.addEventListener("input",()=>pass2In.setCustomValidity("")));
+ $(".dlg-x",authDlg).onclick=()=>authDlg.close();
+ $("#auth-form",authDlg).onsubmit=e=>{
+  e.preventDefault();
+  if(authMode==="register"&&passIn.value!==pass2In.value){
+   pass2In.setCustomValidity(tr("Las contraseñas no coinciden."));
+   pass2In.reportValidity();
+   return;
+  }
+  $("#auth-form",authDlg).hidden=true;
+  const ok=$("#auth-ok",authDlg);
+  ok.textContent=tr(authMode==="register"
+   ?"Bienvenida a Ritualogy. Tu cuenta ha sido registrada."
+   :authMode==="recover"
+    ?"Te hemos enviado un enlace a tu correo para recuperar tu contraseña."
+    :"Sesión iniciada. Bienvenida de nuevo a tu ritual.");
+  ok.hidden=false;
+ };
+ setAuthMode(authMode);
+};
 const setAuthMode=mode=>{
  authMode=mode;
  const isReg=mode==="register",isRec=mode==="recover";
+ const passIn=$('input[name="pass"]',authDlg),pass2In=$('input[name="pass2"]',authDlg);
  $$(".auth-reg",authDlg).forEach(el=>el.hidden=!isReg);
  $(".auth-pass",authDlg).hidden=isRec;
  passIn.required=!isRec;
  passIn.autocomplete=isReg?"new-password":"current-password";
  pass2In.required=isReg;
  pass2In.setCustomValidity("");
- $("#auth-submit",authDlg).textContent=isReg?"Crear mi cuenta":isRec?"Recuperar contraseña":"Iniciar sesión";
+ $("#auth-submit",authDlg).textContent=tr(isReg?"Crear mi cuenta":isRec?"Recuperar contraseña":"Iniciar sesión");
  $("#auth-links",authDlg).innerHTML=isReg
-  ?`<p>¿Ya tienes cuenta? <button type="button" class="auth-link" data-mode="login">Iniciar sesión</button></p>`
+  ?`<p>${tr("¿Ya tienes cuenta?")} <button type="button" class="auth-link" data-mode="login">${tr("Iniciar sesión")}</button></p>`
   :isRec
-   ?`<p><button type="button" class="auth-link" data-mode="login">Volver a iniciar sesión</button></p>`
-   :`<p><button type="button" class="auth-link" data-mode="recover">Recuperar contraseña</button></p><p>¿No tienes cuenta? <button type="button" class="auth-link" data-mode="register">Registrarse</button></p>`;
+   ?`<p><button type="button" class="auth-link" data-mode="login">${tr("Volver a iniciar sesión")}</button></p>`
+   :`<p><button type="button" class="auth-link" data-mode="recover">${tr("Recuperar contraseña")}</button></p><p>${tr("¿No tienes cuenta?")} <button type="button" class="auth-link" data-mode="register">${tr("Registrarse")}</button></p>`;
  $("#auth-ok",authDlg).hidden=true;$("#auth-form",authDlg).hidden=false;
 };
-setAuthMode("login");
+renderAuthUI();
+document.body.append(authDlg);
+onLang(renderAuthUI);
 $("#btn-auth").onclick=()=>{setAuthMode("login");openModal(authDlg)};
 authDlg.addEventListener("close",syncModalLock);
-$(".dlg-x",authDlg).onclick=()=>authDlg.close();
 authDlg.addEventListener("click",e=>{
  if(e.target===authDlg){authDlg.close();return}
  const link=e.target.closest("[data-mode]");
  if(link)setAuthMode(link.dataset.mode);
 });
-$("#auth-form",authDlg).onsubmit=e=>{
- e.preventDefault();
- if(authMode==="register"&&passIn.value!==pass2In.value){
-  pass2In.setCustomValidity("Las contraseñas no coinciden.");
-  pass2In.reportValidity();
-  return;
- }
- $("#auth-form",authDlg).hidden=true;
- const ok=$("#auth-ok",authDlg);
- ok.textContent=authMode==="register"
-  ?"Bienvenida a Ritualogy. Tu cuenta ha sido registrada."
-  :authMode==="recover"
-   ?"Te hemos enviado un enlace a tu correo para recuperar tu contraseña."
-   :"Sesión iniciada. Bienvenida de nuevo a tu ritual.";
- ok.hidden=false;
-};
 
 const cartDlg=document.createElement("dialog");cartDlg.className="mini-dlg cart-dlg";cartDlg.setAttribute("aria-labelledby","cart-t");
 cartDlg.innerHTML=`<div class="dlg-top"><h2 id="cart-t">Tu carrito</h2><button type="button" class="dlg-x" aria-label="Cerrar">✕</button></div>
  <p class="cart-empty" id="cart-empty">Aún no has añadido rituales a tu carrito.</p>
  <ul class="cart-list" id="cart-list" hidden></ul>
- <div class="cart-total" id="cart-total"><span>Total a pagar</span><strong id="cart-total-val">$0</strong></div>
+ <div class="cart-total" id="cart-total"><span id="cart-total-lbl">Total a pagar</span><strong id="cart-total-val">$0</strong></div>
  <div class="cart-foot"><button class="btn" type="button" id="btn-checkout">Ir a pagar</button></div>`;
 document.body.append(cartDlg);
 const WA_ICO=`<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.52 3.48A11.82 11.82 0 0 0 12.06 0C5.49 0 .14 5.35.14 11.92c0 2.1.55 4.15 1.59 5.96L0 24l6.29-1.65a11.88 11.88 0 0 0 5.77 1.47h.01c6.57 0 11.92-5.35 11.92-11.92a11.85 11.85 0 0 0-3.47-8.42ZM12.06 21.8h-.01a9.88 9.88 0 0 1-5.04-1.38l-.36-.21-3.73.98 1-3.64-.24-.37a9.87 9.87 0 0 1-1.52-5.26c0-5.46 4.44-9.9 9.9-9.9 2.64 0 5.13 1.03 7 2.9a9.84 9.84 0 0 1 2.9 7c0 5.46-4.44 9.88-9.9 9.88Zm5.43-7.41c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.17-.17.2-.35.22-.64.07-.3-.15-1.26-.46-2.4-1.48-.89-.79-1.49-1.77-1.66-2.07-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.08-.15-.67-1.62-.92-2.22-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.08-.79.37-.27.3-1.04 1.02-1.04 2.48s1.07 2.88 1.21 3.08c.15.2 2.1 3.2 5.08 4.49.71.31 1.26.49 1.69.63.71.22 1.36.19 1.87.12.57-.09 1.76-.72 2.01-1.41.25-.7.25-1.29.17-1.41-.07-.12-.27-.2-.57-.35Z"/></svg>`;
 const PAY_METHODS=["Bre-B","Nequi","Bancolombia","Banco de Bogotá","PSE","Transferencia","PayPal","Otros bancos"];
 const checkoutDlg=document.createElement("dialog");checkoutDlg.className="mini-dlg checkout-dlg";checkoutDlg.setAttribute("aria-labelledby","pay-t");
-checkoutDlg.innerHTML=`<div class="dlg-top pay-head"><div><span class="pay-eyebrow">Finalizar pedido</span><h2 id="pay-t">Tu ritual está listo</h2></div><button type="button" class="dlg-x" aria-label="Cerrar">✕</button></div>
- <div class="pay-summary" id="pay-summary"></div>
- <form id="pay-form" class="pay-form" style="max-width:none">
-  <div class="pay-sec">
-   <span class="pay-step">1. Tus datos</span>
-   <div class="pay-row">
-    <label>Nombres y apellidos<input type="text" name="name" required autocomplete="name" placeholder="Tu nombre completo"></label>
-    <label>Teléfono / WhatsApp<input type="tel" name="phone" autocomplete="tel" placeholder="300 000 0000"></label>
-   </div>
-  </div>
-  <div class="pay-sec">
-   <span class="pay-step">2. Entrega</span>
-   <fieldset class="pay-fs">
-    <legend class="sr-only">¿Enviar por domicilio?</legend>
-    <div class="pay-opts">
-     <label class="pay-opt"><input type="radio" name="delivery" value="si" checked><span><strong>Envío a domicilio</strong><small>Recíbelo en tu puerta</small></span></label>
-     <label class="pay-opt"><input type="radio" name="delivery" value="no"><span><strong>Sin domicilio</strong><small>Coordinar entrega</small></span></label>
+let payForm,payOk,paySum,payAddrWrap,payAddrIn,payMethodSel,payClearBtn;
+const renderCheckoutShell=()=>{
+ checkoutDlg.innerHTML=`<div class="dlg-top pay-head"><div><span class="pay-eyebrow">${tr("Finalizar pedido")}</span><h2 id="pay-t">${tr("Tu ritual está listo")}</h2></div><button type="button" class="dlg-x" aria-label="${tr("Cerrar")}">✕</button></div>
+  <div class="pay-summary" id="pay-summary"></div>
+  <form id="pay-form" class="pay-form" style="max-width:none">
+   <div class="pay-sec">
+    <span class="pay-step">${tr("1. Tus datos")}</span>
+    <div class="pay-row">
+     <label>${tr("Nombres y apellidos")}<input type="text" name="name" required autocomplete="name" placeholder="${tr("Tu nombre completo")}"></label>
+     <label>${tr("Teléfono / WhatsApp")}<input type="tel" name="phone" autocomplete="tel" placeholder="300 000 0000"></label>
     </div>
-   </fieldset>
-   <label id="pay-addr-wrap">Dirección de envío<input type="text" name="address" required autocomplete="street-address" placeholder="Calle, número, barrio y ciudad"></label>
-  </div>
-  <div class="pay-sec">
-   <div class="pay-step-row"><span class="pay-step">3. Método de pago</span><button type="button" class="pay-clear" id="pay-clear-method" hidden>Deseleccionar</button></div>
-   <label class="pay-select-wrap">
-    <select name="payment" id="pay-method" required>
-     <option value="">Sin seleccionar (opcional si pagas por WhatsApp)</option>
-     ${PAY_METHODS.map(m=>`<option value="${m}">${m}</option>`).join("")}
-    </select>
-   </label>
-  </div>
-  <div class="pay-actions">
-   <button class="btn" type="submit">Confirmar pedido</button>
-   <button class="btn btn-wa" type="button" id="btn-pay-wa">${WA_ICO}<span>Comprar por WhatsApp</span></button>
-  </div>
-  <p class="pay-trust">🔒 Tus datos se utilizan únicamente para coordinar y entregar tu ritual.</p>
- </form>
- <div class="ok pay-ok" id="pay-ok" hidden role="status"></div>`;
+   </div>
+   <div class="pay-sec">
+    <span class="pay-step">${tr("2. Entrega")}</span>
+    <fieldset class="pay-fs">
+     <legend class="sr-only">${tr("¿Enviar por domicilio?")}</legend>
+     <div class="pay-opts">
+      <label class="pay-opt"><input type="radio" name="delivery" value="si" checked><span><strong>${tr("Envío a domicilio")}</strong><small>${tr("Recíbelo en tu puerta")}</small></span></label>
+      <label class="pay-opt"><input type="radio" name="delivery" value="no"><span><strong>${tr("Sin domicilio")}</strong><small>${tr("Coordinar entrega")}</small></span></label>
+     </div>
+    </fieldset>
+    <label id="pay-addr-wrap">${tr("Dirección de envío")}<input type="text" name="address" required autocomplete="street-address" placeholder="${tr("Calle, número, barrio y ciudad")}"></label>
+   </div>
+   <div class="pay-sec">
+    <div class="pay-step-row"><span class="pay-step">${tr("3. Método de pago")}</span><button type="button" class="pay-clear" id="pay-clear-method" hidden>${tr("Deseleccionar")}</button></div>
+    <label class="pay-select-wrap">
+     <select name="payment" id="pay-method" required>
+      <option value="">${tr("Sin seleccionar (opcional si pagas por WhatsApp)")}</option>
+      ${PAY_METHODS.map(m=>`<option value="${m}">${tr(m)}</option>`).join("")}
+     </select>
+    </label>
+   </div>
+   <div class="pay-actions">
+    <button class="btn" type="submit">${tr("Confirmar pedido")}</button>
+    <button class="btn btn-wa" type="button" id="btn-pay-wa">${WA_ICO}<span>${tr("Comprar por WhatsApp")}</span></button>
+   </div>
+   <p class="pay-trust">${tr("🔒 Tus datos se utilizan únicamente para coordinar y entregar tu ritual.")}</p>
+  </form>
+  <div class="ok pay-ok" id="pay-ok" hidden role="status"></div>`;
+ payForm=$("#pay-form",checkoutDlg);payOk=$("#pay-ok",checkoutDlg);paySum=$("#pay-summary",checkoutDlg);payAddrWrap=$("#pay-addr-wrap",checkoutDlg);payAddrIn=$('input[name="address"]',checkoutDlg);payMethodSel=$("#pay-method",checkoutDlg);payClearBtn=$("#pay-clear-method",checkoutDlg);
+ const syncPayClear=()=>{if(payClearBtn)payClearBtn.hidden=!payMethodSel.value};
+ payMethodSel.addEventListener("change",syncPayClear);
+ payClearBtn.onclick=()=>{payMethodSel.value="";syncPayClear()};
+ const syncDelivery=()=>{
+  const isHome=$('input[name="delivery"]:checked',checkoutDlg).value==="si";
+  payAddrWrap.hidden=!isHome;
+  payAddrIn.required=isHome;
+  if(!isHome)payAddrIn.value="";
+ };
+ $$('input[name="delivery"]',checkoutDlg).forEach(r=>r.addEventListener("change",syncDelivery));
+ $(".dlg-x",checkoutDlg).onclick=()=>checkoutDlg.close();
+ $("#btn-pay-wa",checkoutDlg).onclick=()=>{
+  const d=new FormData(payForm);
+  const name=(d.get("name")||"").trim(),phone=(d.get("phone")||"").trim(),isHome=d.get("delivery")==="si",addr=(d.get("address")||"").trim(),pay=d.get("payment")||"";
+  const lines=[
+   tr("Hola Ritualogy, quiero comprar mi ritual:"),
+   ...cartItems.map(it=>`• ${tr(it.n)} ×${it.qty} (${fmtCOP(getPrice(it.n)*it.qty)})`),
+   `${tr("Total:")} ${fmtCOP(cartSubtotal())}`
+  ];
+  if(name)lines.push(`${tr("Nombre:")} ${name}`);
+  if(phone)lines.push(`${tr("Teléfono:")} ${phone}`);
+  lines.push(isHome?`${tr("Entrega: Envío a domicilio")}${addr?` — ${addr}`:""}`:tr("Entrega: Sin domicilio"));
+  if(pay)lines.push(`${tr("Método de pago:")} ${tr(pay)}`);
+  window.open(`https://wa.me/${WHATSAPP_NUM}?text=${encodeURIComponent(lines.join("\n"))}`,"_blank","noopener,noreferrer");
+ };
+ payForm.onsubmit=e=>{
+  e.preventDefault();
+  const d=new FormData(payForm);
+  const name=d.get("name"),isHome=d.get("delivery")==="si",addr=d.get("address"),pay=tr(d.get("payment"));
+  payForm.hidden=true;
+  paySum.hidden=true;
+  const msg=isHome
+   ?trFmt("Coordinaremos tu pago por <b>{pay}</b> ({total}) con envío a domicilio en <b>{addr}</b>. Pronto te contactaremos para confirmar tu ritual.",{pay,total:fmtCOP(cartSubtotal()),addr})
+   :trFmt("Coordinaremos tu pago por <b>{pay}</b> ({total}) sin envío a domicilio. Pronto te contactaremos para confirmar tu ritual.",{pay,total:fmtCOP(cartSubtotal())});
+  payOk.innerHTML=`<strong>${trFmt("¡Pedido recibido, {name}!",{name})}</strong><p>${msg}</p>`;
+  payOk.hidden=false;
+  cartItems=[];
+  saveCart(cartItems);
+  renderCart();
+ };
+ checkoutDlg._syncDelivery=syncDelivery;
+ checkoutDlg._syncPayClear=syncPayClear;
+};
+renderCheckoutShell();
 document.body.append(checkoutDlg);
+onLang(renderCheckoutShell);
+
 const CART_KEY="ritualogy-cart";
 const loadCart=()=>{try{return JSON.parse(localStorage.getItem(CART_KEY))||[]}catch{return[]}};
 const saveCart=items=>{try{localStorage.setItem(CART_KEY,JSON.stringify(items))}catch{}};
@@ -919,6 +1185,11 @@ const getPrice=name=>{const m=CATALOG.find(x=>x.n===name);return m&&m.precio?m.p
 let cartItems=loadCart();
 const cartSubtotal=()=>cartItems.reduce((s,it)=>s+getPrice(it.n)*it.qty,0);
 const renderCart=()=>{
+ $("#cart-t",cartDlg).textContent=tr("Tu carrito");
+ $(".dlg-x",cartDlg).setAttribute("aria-label",tr("Cerrar"));
+ $("#cart-empty",cartDlg).textContent=tr("Aún no has añadido rituales a tu carrito.");
+ $("#cart-total-lbl",cartDlg).textContent=tr("Total a pagar");
+ $("#btn-checkout",cartDlg).textContent=tr("Ir a pagar");
  const total=cartItems.reduce((s,it)=>s+it.qty,0);
  const sum=cartSubtotal();
  const badge=$("#cart-count");
@@ -928,7 +1199,7 @@ const renderCart=()=>{
  if(totalVal)totalVal.textContent=fmtCOP(sum);
  if(!cartItems.length){emptyEl.hidden=false;listEl.hidden=true;listEl.innerHTML="";return}
  emptyEl.hidden=true;listEl.hidden=false;
- listEl.innerHTML=cartItems.map((it,i)=>{const sub=getPrice(it.n)*it.qty;return `<li class="cart-item"><div class="cart-info"><strong>${it.n}</strong>${sub?`<small>${fmtCOP(sub)}</small>`:""}</div><div class="cart-qty"><button type="button" data-cart-dec="${i}" aria-label="Quitar uno">−</button><span>${it.qty}</span><button type="button" data-cart-inc="${i}" aria-label="Agregar uno">+</button><button type="button" class="cart-rm" data-cart-rm="${i}" aria-label="Eliminar ${it.n}" title="Eliminar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg></button></div></li>`}).join("");
+ listEl.innerHTML=cartItems.map((it,i)=>{const sub=getPrice(it.n)*it.qty;return `<li class="cart-item"><div class="cart-info"><strong>${tr(it.n)}</strong>${sub?`<small>${fmtCOP(sub)}</small>`:""}</div><div class="cart-qty"><button type="button" data-cart-dec="${i}" aria-label="${tr("Quitar uno")}">−</button><span>${it.qty}</span><button type="button" data-cart-inc="${i}" aria-label="${tr("Agregar uno")}">+</button><button type="button" class="cart-rm" data-cart-rm="${i}" aria-label="${tr("Eliminar")} ${tr(it.n)}" title="${tr("Eliminar")}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg></button></div></li>`}).join("");
 };
 const addToCart=name=>{
  const found=cartItems.find(it=>it.n===name);
@@ -936,13 +1207,15 @@ const addToCart=name=>{
  saveCart(cartItems);renderCart();
 };
 renderCart();
+onLang(renderCart);
+
 document.addEventListener("click",e=>{
  const b=e.target.closest("[data-add-cart]");
  if(!b)return;
  addToCart(b.dataset.addCart);
  const orig=b.dataset.origLabel||b.textContent;
  b.dataset.origLabel=orig;
- b.textContent="Agregado ✓";
+ b.textContent=tr("Agregado ✓");
  clearTimeout(b._t);
  b._t=setTimeout(()=>{b.textContent=orig},1400);
 });
@@ -968,59 +1241,21 @@ cartDlg.addEventListener("click",e=>{
  const r=cartDlg.getBoundingClientRect();
  if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)closeCart();
 });
-const payForm=$("#pay-form",checkoutDlg),payOk=$("#pay-ok",checkoutDlg),paySum=$("#pay-summary",checkoutDlg),payAddrWrap=$("#pay-addr-wrap",checkoutDlg),payAddrIn=$('input[name="address"]',checkoutDlg),payMethodSel=$("#pay-method",checkoutDlg),payClearBtn=$("#pay-clear-method",checkoutDlg);
-const syncPayClear=()=>{if(payClearBtn)payClearBtn.hidden=!payMethodSel.value};
-payMethodSel.addEventListener("change",syncPayClear);
-payClearBtn.onclick=()=>{payMethodSel.value="";syncPayClear()};
-const syncDelivery=()=>{
- const isHome=$('input[name="delivery"]:checked',checkoutDlg).value==="si";
- payAddrWrap.hidden=!isHome;
- payAddrIn.required=isHome;
- if(!isHome)payAddrIn.value="";
-};
-$$('input[name="delivery"]',checkoutDlg).forEach(r=>r.addEventListener("change",syncDelivery));
 $("#btn-checkout",cartDlg).onclick=()=>{
  if(!cartItems.length)return;
  cartDlg.classList.remove("closing");
  cartDlg.close();
  payForm.reset();
- syncDelivery();
- syncPayClear();
+ checkoutDlg._syncDelivery();
+ checkoutDlg._syncPayClear();
  payForm.hidden=false;
  payOk.hidden=true;
  paySum.hidden=false;
- paySum.innerHTML=`<ul class="pay-sum-list">${cartItems.map(it=>`<li><span>${it.n} <em>×${it.qty}</em></span><strong>${fmtCOP(getPrice(it.n)*it.qty)}</strong></li>`).join("")}</ul><div class="pay-sum-tot"><span>Total a pagar</span><strong>${fmtCOP(cartSubtotal())}</strong></div>`;
+ paySum.innerHTML=`<ul class="pay-sum-list">${cartItems.map(it=>`<li><span>${tr(it.n)} <em>×${it.qty}</em></span><strong>${fmtCOP(getPrice(it.n)*it.qty)}</strong></li>`).join("")}</ul><div class="pay-sum-tot"><span>${tr("Total a pagar")}</span><strong>${fmtCOP(cartSubtotal())}</strong></div>`;
  openModal(checkoutDlg);
 };
 checkoutDlg.addEventListener("close",syncModalLock);
-$(".dlg-x",checkoutDlg).onclick=()=>checkoutDlg.close();
 checkoutDlg.addEventListener("click",e=>{if(e.target===checkoutDlg)checkoutDlg.close()});
-$("#btn-pay-wa",checkoutDlg).onclick=()=>{
- const d=new FormData(payForm);
- const name=(d.get("name")||"").trim(),phone=(d.get("phone")||"").trim(),isHome=d.get("delivery")==="si",addr=(d.get("address")||"").trim(),pay=d.get("payment")||"";
- const lines=[
-  "Hola Ritualogy, quiero comprar mi ritual:",
-  ...cartItems.map(it=>`• ${it.n} ×${it.qty} (${fmtCOP(getPrice(it.n)*it.qty)})`),
-  `Total: ${fmtCOP(cartSubtotal())}`
- ];
- if(name)lines.push(`Nombre: ${name}`);
- if(phone)lines.push(`Teléfono: ${phone}`);
- lines.push(isHome?`Entrega: Envío a domicilio${addr?` — ${addr}`:""}`:"Entrega: Sin domicilio");
- if(pay)lines.push(`Método de pago: ${pay}`);
- window.open(`https://wa.me/${WHATSAPP_NUM}?text=${encodeURIComponent(lines.join("\n"))}`,"_blank","noopener,noreferrer");
-};
-payForm.onsubmit=e=>{
- e.preventDefault();
- const d=new FormData(payForm);
- const name=d.get("name"),isHome=d.get("delivery")==="si",addr=d.get("address"),pay=d.get("payment");
- payForm.hidden=true;
- paySum.hidden=true;
- payOk.innerHTML=`<strong>¡Pedido recibido, ${name}!</strong><p>Coordinaremos tu pago por <b>${pay}</b> (${fmtCOP(cartSubtotal())})${isHome?` con envío a domicilio en <b>${addr}</b>`:" sin envío a domicilio"}. Pronto te contactaremos para confirmar tu ritual.</p>`;
- payOk.hidden=false;
- cartItems=[];
- saveCart(cartItems);
- renderCart();
-};
 
 /* ===== WIDGETS FLOTANTES (BACK TO TOP + WHATSAPP) ===== */
 const fabStack=document.createElement("div");
@@ -1029,11 +1264,20 @@ fabStack.innerHTML=`
  <button class="fab-btn fab-top" id="btn-top" type="button" aria-label="Volver arriba" title="Volver arriba">
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="M5 12l7-7 7 7"/></svg>
  </button>
- <a class="fab-btn fab-wa" href="https://wa.me/${WHATSAPP_NUM}?text=${encodeURIComponent(WHATSAPP_MSG)}" target="_blank" rel="noopener noreferrer" aria-label="Escríbenos por WhatsApp" title="Escríbenos por WhatsApp">
+ <a class="fab-btn fab-wa" id="btn-wa" href="https://wa.me/${WHATSAPP_NUM}?text=${encodeURIComponent(WHATSAPP_MSG)}" target="_blank" rel="noopener noreferrer" aria-label="Escríbenos por WhatsApp" title="Escríbenos por WhatsApp">
   <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.52 3.48A11.82 11.82 0 0 0 12.06 0C5.49 0 .14 5.35.14 11.92c0 2.1.55 4.15 1.59 5.96L0 24l6.29-1.65a11.88 11.88 0 0 0 5.77 1.47h.01c6.57 0 11.92-5.35 11.92-11.92a11.85 11.85 0 0 0-3.47-8.42ZM12.06 21.8h-.01a9.88 9.88 0 0 1-5.04-1.38l-.36-.21-3.73.98 1-3.64-.24-.37a9.87 9.87 0 0 1-1.52-5.26c0-5.46 4.44-9.9 9.9-9.9 2.64 0 5.13 1.03 7 2.9a9.84 9.84 0 0 1 2.9 7c0 5.46-4.44 9.88-9.9 9.88Zm5.43-7.41c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.17-.17.2-.35.22-.64.07-.3-.15-1.26-.46-2.4-1.48-.89-.79-1.49-1.77-1.66-2.07-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.08-.15-.67-1.62-.92-2.22-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.08-.79.37-.27.3-1.04 1.02-1.04 2.48s1.07 2.88 1.21 3.08c.15.2 2.1 3.2 5.08 4.49.71.31 1.26.49 1.69.63.71.22 1.36.19 1.87.12.57-.09 1.76-.72 2.01-1.41.25-.7.25-1.29.17-1.41-.07-.12-.27-.2-.57-.35Z"/></svg>
  </a>`;
 document.body.append(fabStack);
-const topBtn=$("#btn-top",fabStack);
+const topBtn=$("#btn-top",fabStack),waBtn=$("#btn-wa",fabStack);
+const renderFabs=()=>{
+ topBtn.setAttribute("aria-label",tr("Volver arriba"));topBtn.title=tr("Volver arriba");
+ waBtn.setAttribute("aria-label",tr("Escríbenos por WhatsApp"));waBtn.title=tr("Escríbenos por WhatsApp");
+ waBtn.href=`https://wa.me/${WHATSAPP_NUM}?text=${encodeURIComponent(tr(WHATSAPP_MSG))}`;
+};
+onLang(renderFabs);
 window._topBtn=topBtn;
 queueScroll();
 topBtn.onclick=()=>window.scrollTo({top:0,behavior:matchMedia("(prefers-reduced-motion:reduce)").matches?"auto":"smooth"});
+
+/* ===== APLICAR IDIOMA GUARDADO AL INICIAR ===== */
+{let savedLang="es";try{savedLang=localStorage.getItem("ritualogy-lang")||"es"}catch{}if(savedLang!=="es"&&LANG_CODES.has(savedLang))applyLang(savedLang)}
